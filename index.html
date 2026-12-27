@@ -1,1570 +1,187 @@
-```html
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>金山宵夜團購點餐系統</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
-    <style>
-        body {
-            background:
-                radial-gradient(circle at 12% 0%, rgba(245, 158, 11, 0.12), transparent 36%),
-                radial-gradient(circle at 92% 8%, rgba(239, 68, 68, 0.08), transparent 34%),
-                #f6f4ef;
-            color: #1c1917;
-            font-family: "Inter", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
-            -webkit-font-smoothing: antialiased;
-        }
-        .glass-header {
-            background: rgba(255, 255, 255, 0.82);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-        }
-        .store-card {
-            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
-        }
-        .store-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 20px 35px -20px rgba(28, 25, 23, 0.28);
-        }
-        .store-card-yellow {
-            border-top: 4px solid #eab308;
-        }
-        .store-card-red {
-            border-top: 4px solid #ef4444;
-        }
-        .store-card-amber {
-            border-top: 4px solid #d97706;
-        }
-        .menu-item-btn {
-            transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
-        }
-        .menu-item-btn:active {
-            transform: scale(0.985);
-        }
-    </style>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17140f"><title>金山宵夜團購點餐</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#11100e;color:#f8f2e8;font-family:ui-sans-serif,system-ui,-apple-system,"Noto Sans TC",sans-serif}
+:focus-visible{outline:2px solid #f6bd60;outline-offset:2px}.glass{background:rgba(34,29,23,.88);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(14px)}
+.food-card{background:linear-gradient(145deg,#26221c,#191713);border:1px solid #ffffff12}.btn{border-radius:14px;padding:.72rem 1rem;font-weight:700;transition:.15s}.btn:active{transform:scale(.97)}.btn-gold{background:#e9ad52;color:#21170a}.btn-dark{background:#302a22;color:#f6ead7;border:1px solid #ffffff16}.muted{color:#aaa093}.pill{border:1px solid #ffffff20;border-radius:999px;padding:.28rem .7rem;font-size:.75rem}.qty{width:34px;height:34px;border-radius:11px;background:#383027;font-weight:800;font-size:1.15rem}.qty:disabled{opacity:.35}.price{color:#f6bd60;font-weight:800}.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.hide{display:none!important}input,select{background:#17140f;border:1px solid #ffffff24;border-radius:12px;padding:.7rem;color:#fff;width:100%}
+::-webkit-scrollbar{width:7px}::-webkit-scrollbar-thumb{background:#4a4033;border-radius:8px}
+</style>
 </head>
-<body class="min-h-screen pb-24 sm:pb-12">
-    <!-- 頂部導覽列 -->
-    <header class="glass-header sticky top-0 z-30 border-b border-stone-200/80">
-        <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-                <button
-                    id="home-btn"
-                    type="button"
-                    onclick="goHome()"
-                    class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-bold transition shrink-0 shadow-sm"
-                >
-                    ← 首頁
-                </button>
-                <div class="min-w-0">
-                    <h1 id="header-title" class="text-base sm:text-xl font-black tracking-tight text-stone-900 truncate">
-                        金山宵夜團購系統
-                    </h1>
-                    <p id="header-subtitle" class="text-xs text-stone-500 truncate">
-                        請選擇店家開始開團或點餐
-                    </p>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-2">
-                <button
-                    id="sync-status"
-                    type="button"
-                    onclick="retryFirebaseConnect()"
-                    class="px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-600 border border-stone-200/80 hover:bg-stone-200 transition cursor-pointer"
-                >
-                    連線中...
-                </button>
-                <nav id="header-nav" class="hidden flex items-center gap-1 bg-stone-200/70 p-1 rounded-2xl">
-                    <button
-                        id="tab-menu"
-                        type="button"
-                        onclick="switchTab('menu')"
-                        class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition"
-                    >
-                        點餐
-                    </button>
-                    <button
-                        id="tab-summary"
-                        type="button"
-                        onclick="switchTab('summary')"
-                        class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition"
-                    >
-                        團購總表 (<span id="summary-count">0</span>)
-                    </button>
-                </nav>
-            </div>
-        </div>
-    </header>
-
-    <!-- 提示訊息 Toast -->
-    <div
-        id="toast"
-        class="fixed top-20 right-4 z-50 hidden max-w-sm px-4 py-3 rounded-2xl bg-stone-900/95 text-white text-sm font-semibold shadow-2xl border border-white/10"
-    ></div>
-
-    <main class="max-w-6xl mx-auto px-4 py-7 sm:py-9">
-        <!-- 視圖 0: 選店首頁 -->
-        <section id="view-home" class="space-y-6">
-            <div class="relative overflow-hidden bg-stone-900 text-white rounded-[28px] p-6 sm:p-9 shadow-lg">
-                <div class="relative z-10 max-w-2xl space-y-2.5">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-300/30">
-                        JINSHAN NIGHT SNACK · GROUP ORDER
-                    </span>
-                    <h2 class="text-2xl sm:text-3xl font-black tracking-tight">選擇團購店家</h2>
-                    <p class="text-sm sm:text-base text-stone-300 leading-relaxed">
-                        團購主選店後複製「顧客連結」傳進群組；團員填寫姓名即可送單，同步寫入 Cookie 與 Firebase。
-                    </p>
-                </div>
-                <div class="pointer-events-none absolute -right-10 -bottom-14 w-56 h-56 rounded-full bg-amber-500/20 blur-2xl"></div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <!-- 金山七里香家味碳烤 -->
-                <div class="store-card bg-white rounded-[26px] p-6 border border-stone-200/90 shadow-sm store-card-amber flex flex-col justify-between gap-6">
-                    <div class="space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">
-                                碳烤 / 油炸 / 蔬菜
-                            </span>
-                            <span class="text-xs font-semibold text-stone-400">18:00–22:30</span>
-                        </div>
-                        <h3 class="text-xl font-black text-stone-900 tracking-tight">金山七里香家味碳烤</h3>
-                        <p class="text-xs font-medium text-stone-500">專線：(02)2498-7645</p>
-                        <p class="text-sm text-stone-600 leading-relaxed">肉串、米血、糯米腸、碳烤雞排、鹹酥雞、魷魚與多款蔬菜。</p>
-                    </div>
-                    <div class="space-y-2.5">
-                        <button
-                            type="button"
-                            onclick="selectStore('qilixiang', 'host')"
-                            class="w-full py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-extrabold transition shadow-sm"
-                        >
-                            進入團購端
-                        </button>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                onclick="copyCustomerLink('qilixiang')"
-                                class="py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-extrabold border border-amber-200/70 transition"
-                            >
-                                複製顧客連結
-                            </button>
-                            <button
-                                type="button"
-                                onclick="selectStore('qilixiang', 'customer')"
-                                class="py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition"
-                            >
-                                顧客預覽
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 金山第一家鹹酥雞（黃底） -->
-                <div class="store-card bg-white rounded-[26px] p-6 border border-stone-200/90 shadow-sm store-card-yellow flex flex-col justify-between gap-6">
-                    <div class="space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-yellow-100 text-yellow-950">
-                                黃底菜單 · 鹹酥雞
-                            </span>
-                            <span class="text-xs font-semibold text-stone-400">台式炸物</span>
-                        </div>
-                        <h3 class="text-xl font-black text-stone-900 tracking-tight">金山第一家鹹酥雞</h3>
-                        <p class="text-xs font-medium text-stone-500">傳統台式炸物攤</p>
-                        <p class="text-sm text-stone-600 leading-relaxed">雞排、無骨鹹酥雞、香酥魚排、鮮奶芋泥酥、芋香薯球、起士棒。</p>
-                    </div>
-                    <div class="space-y-2.5">
-                        <button
-                            type="button"
-                            onclick="selectStore('first_chicken', 'host')"
-                            class="w-full py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-extrabold transition shadow-sm"
-                        >
-                            進入團購端
-                        </button>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                onclick="copyCustomerLink('first_chicken')"
-                                class="py-2.5 rounded-xl bg-yellow-50 hover:bg-yellow-100 text-yellow-950 text-xs font-extrabold border border-yellow-200/80 transition"
-                            >
-                                複製顧客連結
-                            </button>
-                            <button
-                                type="button"
-                                onclick="selectStore('first_chicken', 'customer')"
-                                class="py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition"
-                            >
-                                顧客預覽
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 台灣奇雞（紅底） -->
-                <div class="store-card bg-white rounded-[26px] p-6 border border-stone-200/90 shadow-sm store-card-red flex flex-col justify-between gap-6">
-                    <div class="space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-900">
-                                紅底菜單 · 鹹酥雞
-                            </span>
-                            <span class="text-xs font-semibold text-stone-400">不切不剪</span>
-                        </div>
-                        <h3 class="text-xl font-black text-stone-900 tracking-tight">台灣奇雞</h3>
-                        <p class="text-xs font-medium text-stone-500">雞排一律不切、不剪</p>
-                        <p class="text-sm text-stone-600 leading-relaxed">沾醬雞排、大小份鹹酥雞/魷魚、甜不辣、地瓜薯條、雞蛋豆腐。</p>
-                    </div>
-                    <div class="space-y-2.5">
-                        <button
-                            type="button"
-                            onclick="selectStore('taiwan_qiji', 'host')"
-                            class="w-full py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-extrabold transition shadow-sm"
-                        >
-                            進入團購端
-                        </button>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                onclick="copyCustomerLink('taiwan_qiji')"
-                                class="py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-950 text-xs font-extrabold border border-rose-200/80 transition"
-                            >
-                                複製顧客連結
-                            </button>
-                            <button
-                                type="button"
-                                onclick="selectStore('taiwan_qiji', 'customer')"
-                                class="py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition"
-                            >
-                                顧客預覽
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 視圖 1: 點餐畫面 -->
-        <section id="view-menu" class="hidden space-y-6">
-            <!-- 結單橫幅 -->
-            <div
-                id="closed-order-banner"
-                class="hidden rounded-2xl bg-rose-50 border border-rose-200 px-5 py-3.5 text-rose-900 text-sm font-bold shadow-sm"
-            >
-                本團已結單並停止收單，如需點餐請聯繫團購主開新單。
-            </div>
-
-            <!-- 顧客送出成功回條 -->
-            <div
-                id="customer-submitted-banner"
-                class="hidden rounded-2xl bg-emerald-50 border border-emerald-200 px-5 py-3.5 text-emerald-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2 shadow-sm"
-            >
-                <span id="customer-submitted-text">已送出訂單給團購主！</span>
-                <button
-                    type="button"
-                    onclick="resetCustomerSubmissionBanner()"
-                    class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
-                >
-                    再點一筆
-                </button>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <!-- 左側菜單 -->
-                <div class="lg:col-span-8 space-y-5">
-                    <!-- 分類與辣度列 -->
-                    <div class="bg-white rounded-[24px] p-4 sm:p-5 border border-stone-200/90 shadow-sm space-y-3.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2.5">
-                            <div id="category-tabs" class="flex flex-wrap gap-1.5"></div>
-                            <div id="host-link-actions" class="hidden flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onclick="copyCustomerLink()"
-                                    class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold transition"
-                                >
-                                    複製顧客連結
-                                </button>
-                                <button
-                                    type="button"
-                                    onclick="copyHostLink()"
-                                    class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition"
-                                >
-                                    複製團購端連結
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-stone-100">
-                            <span class="text-xs font-extrabold text-stone-500 tracking-wide">辣度選擇</span>
-                            <div id="spice-options" class="flex flex-wrap gap-1.5"></div>
-                        </div>
-                    </div>
-
-                    <!-- 品項列表 -->
-                    <div id="menu-container" class="space-y-5"></div>
-                </div>
-
-                <!-- 右側購物車 -->
-                <aside class="lg:col-span-4 bg-white rounded-[26px] p-5 sm:p-6 border border-stone-200/90 shadow-sm lg:sticky lg:top-24 space-y-4">
-                    <div class="flex items-center justify-between">
-                        <h2 class="text-lg font-black text-stone-900 tracking-tight">我的點餐單</h2>
-                        <button
-                            type="button"
-                            onclick="clearCart()"
-                            class="text-xs font-bold text-stone-400 hover:text-rose-600 transition"
-                        >
-                            清空
-                        </button>
-                    </div>
-
-                    <div class="space-y-3">
-                        <div>
-                            <label for="customer-name-input" class="block text-xs font-extrabold text-stone-600 mb-1.5">
-                                你的姓名 / 暱稱（必填）
-                            </label>
-                            <input
-                                id="customer-name-input"
-                                type="text"
-                                placeholder="例如：小明"
-                                oninput="syncNameFromInput(this.value)"
-                                class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 transition"
-                            />
-                        </div>
-
-                        <div>
-                            <label for="order-note-input" class="block text-xs font-extrabold text-stone-600 mb-1.5">
-                                整單備註（選填）
-                            </label>
-                            <input
-                                id="order-note-input"
-                                type="text"
-                                placeholder="例如：醬汁分開、不要蔥"
-                                class="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 transition"
-                            />
-                        </div>
-                    </div>
-
-                    <div id="cart-items" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-                        <p class="text-sm text-stone-400 text-center py-7">尚未選擇任何品項</p>
-                    </div>
-
-                    <div class="border-t border-stone-200/80 pt-3.5 space-y-2 text-sm">
-                        <div class="flex justify-between text-stone-600">
-                            <span>已選辣度</span>
-                            <span id="cart-spice-label" class="font-extrabold text-stone-900">正常</span>
-                        </div>
-                        <div class="flex justify-between items-baseline text-base font-black text-stone-900">
-                            <span>預估金額</span>
-                            <span id="cart-total" class="text-xl text-amber-700">$0</span>
-                        </div>
-                        <p id="market-price-notice" class="hidden text-xs text-amber-700 font-semibold">
-                            * 含「時價」品項，實際金額依店家為準
-                        </p>
-                    </div>
-
-                    <button
-                        id="submit-order-btn"
-                        type="button"
-                        onclick="submitOrder()"
-                        class="w-full py-3.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-black text-sm shadow-md shadow-amber-600/15 transition"
-                    >
-                        送出訂單給團購主
-                    </button>
-                </aside>
-            </div>
-        </section>
-
-        <!-- 視圖 2: 團購總表（僅團購端顯示） -->
-        <section id="view-summary" class="hidden space-y-5">
-            <div class="bg-white rounded-[26px] p-5 sm:p-6 border border-stone-200/90 shadow-sm flex flex-wrap items-center justify-between gap-4">
-                <div class="space-y-1.5">
-                    <div class="flex items-center gap-2.5">
-                        <h2 class="text-xl font-black text-stone-900 tracking-tight">團購總表</h2>
-                        <span id="summary-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
-                            收單中
-                        </span>
-                    </div>
-                    <p class="text-sm text-stone-500">
-                        共 <strong id="summary-people-count" class="text-stone-900">0</strong> 份訂單，合計
-                        <strong id="summary-total-amount" class="text-amber-700 text-base">$0</strong>
-                    </p>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <button
-                        type="button"
-                        onclick="copyCustomerLink()"
-                        class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs sm:text-sm font-bold border border-amber-200/70 transition"
-                    >
-                        複製顧客連結
-                    </button>
-                    <button
-                        type="button"
-                        onclick="copySummaryText()"
-                        class="px-3.5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs sm:text-sm font-bold transition"
-                    >
-                        複製叫餐明細
-                    </button>
-                    <button
-                        id="toggle-close-btn"
-                        type="button"
-                        onclick="toggleCloseOrder()"
-                        class="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold transition shadow-sm"
-                    >
-                        結單停止收單
-                    </button>
-                    <button
-                        id="copy-and-new-btn"
-                        type="button"
-                        onclick="copyAndStartNewRound()"
-                        class="hidden px-3.5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-bold transition shadow-sm"
-                    >
-                        複製明細並開新單
-                    </button>
-                </div>
-            </div>
-
-            <!-- 品項彙整 -->
-            <div class="bg-white rounded-[26px] p-5 sm:p-6 border border-stone-200/90 shadow-sm space-y-3.5">
-                <h3 class="text-base font-black text-stone-900">向店家叫餐彙整</h3>
-                <div id="item-summary-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-sm"></div>
-            </div>
-
-            <!-- 每人明細 -->
-            <div class="bg-white rounded-[26px] p-5 sm:p-6 border border-stone-200/90 shadow-sm space-y-3.5">
-                <h3 class="text-base font-black text-stone-900">每人點餐明細</h3>
-                <div id="orders-list" class="space-y-3"></div>
-            </div>
-        </section>
-    </main>
-
-    <!-- 手機底部快速列 -->
-    <div
-        id="mobile-bottom-bar"
-        class="hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200 px-4 py-3 sm:hidden flex items-center justify-between gap-3 shadow-lg"
-    >
-        <div>
-            <div class="text-[11px] font-semibold text-stone-500">預估金額</div>
-            <div id="mobile-cart-total" class="text-lg font-black text-amber-700">$0</div>
-        </div>
-        <button
-            type="button"
-            onclick="document.getElementById('customer-name-input').scrollIntoView({ behavior: 'smooth' })"
-            class="px-5 py-2.5 rounded-xl bg-amber-600 text-white text-sm font-extrabold shadow-sm"
-        >
-            前往送出
-        </button>
-    </div>
-
-    <script type="module">
-        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-        import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-        import {
-            getFirestore,
-            collection,
-            doc,
-            addDoc,
-            deleteDoc,
-            setDoc,
-            getDocs,
-            onSnapshot,
-            query,
-            where,
-            serverTimestamp
-        } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-
-        // Firebase 設定
-        const firebaseConfig = {
-            apiKey: 'AIzaSyAJ5jQVlPMgiCI3hliUiCeVeB7iif9mZeg',
-            authDomain: 'meat-pos0.firebaseapp.com',
-            projectId: 'meat-pos0',
-            storageBucket: 'meat-pos0.firebasestorage.app',
-            messagingSenderId: '819342700145',
-            appId: '1:819342700145:web:b1ed02397ea5207cd1b5d0',
-            measurementId: 'G-5DX8V122SF'
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-
-        // 三家店完整菜單資料
-        const STORES = {
-            qilixiang: {
-                id: 'qilixiang',
-                name: '金山七里香家味碳烤',
-                subtitle: '訂購專線：(02)2498-7645｜營業時間：18:00～22:30（售完為止）',
-                spices: ['大辣', '中辣', '小辣', '正常', '原味', '辣另外'],
-                categories: [
-                    {
-                        name: '碳烤類',
-                        items: [
-                            { id: 'qlx-1', name: '肉串', price: 30 },
-                            { id: 'qlx-2', name: '雞腸子', price: 20 },
-                            { id: 'qlx-3', name: '雞心', price: 20 },
-                            { id: 'qlx-4', name: '雞胗', price: 20 },
-                            { id: 'qlx-5', name: '百頁豆腐', price: 20 },
-                            { id: 'qlx-6', name: '米血', price: 25 },
-                            { id: 'qlx-7', name: '芋粿', price: 20 },
-                            { id: 'qlx-8', name: '雞皮', price: 20 },
-                            { id: 'qlx-9', name: '鑫鑫腸', price: 15 },
-                            { id: 'qlx-10', name: '鱈魚丸', price: 20 },
-                            { id: 'qlx-11', name: '小貢丸', price: 20 },
-                            { id: 'qlx-12', name: '花枝丸', price: 35 },
-                            { id: 'qlx-13', name: '雞腿', price: 70 },
-                            { id: 'qlx-14', name: '香菇', price: 20 },
-                            { id: 'qlx-15', name: '雞脖子', price: 25 },
-                            { id: 'qlx-16', name: '雞翅膀', price: 30 },
-                            { id: 'qlx-17', name: '雞屁股', price: 25 },
-                            { id: 'qlx-18', name: '基隆甜不辣', price: 20 },
-                            { id: 'qlx-19', name: '豆干', price: 25 },
-                            { id: 'qlx-20', name: '豆皮', price: 25 },
-                            { id: 'qlx-21', name: '沙茶', price: 20 },
-                            { id: 'qlx-22', name: '糯米腸', price: 30 },
-                            { id: 'qlx-23', name: '玉米', price: 0, marketPrice: true },
-                            { id: 'qlx-24', name: '碳烤雞排', price: 75 },
-                            { id: 'qlx-25', name: '月亮蝦餅', price: 45 },
-                            { id: 'qlx-26', name: '麥克雞塊', price: 25 }
-                        ]
-                    },
-                    {
-                        name: '油炸類',
-                        items: [
-                            {
-                                id: 'qlx-27',
-                                name: '鹹酥雞',
-                                variants: [
-                                    { label: '小份', price: 50 },
-                                    { label: '大份', price: 100 }
-                                ]
-                            },
-                            {
-                                id: 'qlx-28',
-                                name: '魷魚',
-                                variants: [
-                                    { label: '小份', price: 50 },
-                                    { label: '大份', price: 100 }
-                                ]
-                            },
-                            {
-                                id: 'qlx-29',
-                                name: '地瓜薯條',
-                                variants: [
-                                    { label: '梅粉', price: 30 },
-                                    { label: '胡椒', price: 30 }
-                                ]
-                            },
-                            { id: 'qlx-30', name: '甜不辣', price: 30 },
-                            { id: 'qlx-31', name: '銀絲卷', price: 20 }
-                        ]
-                    },
-                    {
-                        name: '蔬菜',
-                        items: [
-                            { id: 'qlx-32', name: '四季豆', price: 30 },
-                            { id: 'qlx-33', name: '青椒', price: 30 },
-                            { id: 'qlx-34', name: '花椰菜', price: 30 },
-                            { id: 'qlx-35', name: '杏包菇', price: 30 },
-                            { id: 'qlx-36', name: '玉米筍', price: 30 }
-                        ]
-                    }
-                ]
-            },
-            first_chicken: {
-                id: 'first_chicken',
-                name: '金山第一家鹹酥雞',
-                subtitle: '黃底菜單｜點餐完請於現場等候以確認餐點',
-                spices: ['大辣', '中辣', '小辣', '正常', '原味'],
-                categories: [
-                    {
-                        name: '炸物主食',
-                        items: [
-                            { id: 'fc-1', name: '雞排', price: 80 },
-                            { id: 'fc-2', name: '無骨鹹酥雞', price: 60 },
-                            { id: 'fc-3', name: '魷魚', price: 60 },
-                            { id: 'fc-4', name: '香酥魚排', price: 45 },
-                            { id: 'fc-5', name: '雞皮', price: 40 },
-                            { id: 'fc-6', name: '雞翅', price: 25 },
-                            { id: 'fc-7', name: '雞心', price: 30 },
-                            { id: 'fc-8', name: '雞胗', price: 20 },
-                            { id: 'fc-9', name: '雞屁股', price: 20 },
-                            { id: 'fc-10', name: '雞脖子', price: 25 },
-                            { id: 'fc-11', name: '麥克雞塊', price: 30 }
-                        ]
-                    },
-                    {
-                        name: '丸類與加工品',
-                        items: [
-                            { id: 'fc-12', name: '甜不辣', price: 35 },
-                            { id: 'fc-13', name: '花枝丸', price: 35 },
-                            { id: 'fc-14', name: '貢丸', price: 30 },
-                            { id: 'fc-15', name: '鑫鑫腸', price: 20 },
-                            { id: 'fc-16', name: '香腸', price: 35 },
-                            { id: 'fc-17', name: '米血', price: 20 },
-                            { id: 'fc-18', name: '糯米腸', price: 30 },
-                            { id: 'fc-19', name: '百頁豆腐', price: 20 },
-                            { id: 'fc-20', name: '雞蛋豆腐', price: 60 },
-                            { id: 'fc-21', name: '豆干', price: 20 },
-                            { id: 'fc-22', name: '豆皮', price: 25 },
-                            { id: 'fc-23', name: '魚板', price: 25 },
-                            { id: 'fc-24', name: '黃金魚蛋', price: 30 },
-                            { id: 'fc-25', name: '柳葉魚', price: 50 },
-                            { id: 'fc-26', name: '蝦捲', price: 45 },
-                            { id: 'fc-27', name: '月亮蝦餅', price: 50 },
-                            { id: 'fc-28', name: '宜蘭蔥餅', price: 50 },
-                            { id: 'fc-29', name: '玉米捲餅', price: 50 },
-                            { id: 'fc-30', name: '起士棒', price: 45 },
-                            { id: 'fc-31', name: '銀絲卷', price: 20 },
-                            { id: 'fc-32', name: '薯餅', price: 20 },
-                            { id: 'fc-33', name: '蔥仔派', price: 40 },
-                            { id: 'fc-34', name: '蘿蔔糕', price: 30 }
-                        ]
-                    },
-                    {
-                        name: '澱粉與點心',
-                        items: [
-                            { id: 'fc-35', name: '地瓜薯條', price: 35 },
-                            { id: 'fc-36', name: '馬鈴薯條', price: 35 },
-                            { id: 'fc-37', name: '芋巧', price: 30 },
-                            { id: 'fc-38', name: '芋簽', price: 20 },
-                            { id: 'fc-39', name: '芋香薯球', price: 30 },
-                            { id: 'fc-40', name: '鮮奶芋泥酥', price: 30 }
-                        ]
-                    },
-                    {
-                        name: '蔬菜',
-                        items: [
-                            { id: 'fc-41', name: '四季豆', price: 40 },
-                            { id: 'fc-42', name: '玉米筍', price: 40 },
-                            { id: 'fc-43', name: '香菇', price: 30 },
-                            { id: 'fc-44', name: '杏包菇', price: 30 }
-                        ]
-                    }
-                ]
-            },
-            taiwan_qiji: {
-                id: 'taiwan_qiji',
-                name: '台灣奇雞',
-                subtitle: '紅底菜單｜雞排一律不切、不剪',
-                spices: ['大辣', '中辣', '小辣', '正常', '原味'],
-                categories: [
-                    {
-                        name: '雞排與炸物',
-                        items: [
-                            { id: 'tq-1', name: '雞排（不切不剪）', price: 85 },
-                            { id: 'tq-2', name: '沾醬雞排', price: 90 },
-                            {
-                                id: 'tq-3',
-                                name: '鹹酥雞',
-                                variants: [
-                                    { label: '小份', price: 60 },
-                                    { label: '大份', price: 100 }
-                                ]
-                            },
-                            {
-                                id: 'tq-4',
-                                name: '魷魚',
-                                variants: [
-                                    { label: '小份', price: 60 },
-                                    { label: '大份', price: 100 }
-                                ]
-                            },
-                            {
-                                id: 'tq-5',
-                                name: '甜不辣',
-                                variants: [
-                                    { label: '小份', price: 40 },
-                                    { label: '大份', price: 55 }
-                                ]
-                            },
-                            {
-                                id: 'tq-6',
-                                name: '薯條',
-                                variants: [
-                                    { label: '小份', price: 40 },
-                                    { label: '大份', price: 55 }
-                                ]
-                            },
-                            {
-                                id: 'tq-7',
-                                name: '地瓜',
-                                variants: [
-                                    { label: '小份', price: 40 },
-                                    { label: '大份', price: 55 }
-                                ]
-                            },
-                            { id: 'tq-8', name: '雞皮', price: 40 },
-                            { id: 'tq-9', name: '雞翅', price: 25 },
-                            { id: 'tq-10', name: '雞心', price: 25 },
-                            { id: 'tq-11', name: '雞胗', price: 30 },
-                            { id: 'tq-12', name: '雞屁股', price: 30 },
-                            { id: 'tq-13', name: '雞脖子', price: 20 },
-                            { id: 'tq-14', name: '麥克雞塊（5個）', price: 40 }
-                        ]
-                    },
-                    {
-                        name: '丸類與點心',
-                        items: [
-                            { id: 'tq-15', name: '芋餅（5個）', price: 40 },
-                            { id: 'tq-16', name: '豆干', price: 20 },
-                            { id: 'tq-17', name: '玉米筍', price: 50 },
-                            { id: 'tq-18', name: '雞蛋豆腐', price: 65 },
-                            { id: 'tq-19', name: '湯圓', price: 40 },
-                            { id: 'tq-20', name: '銀絲卷', price: 25 },
-                            { id: 'tq-21', name: '百頁豆腐', price: 40 },
-                            { id: 'tq-22', name: '花枝丸', price: 30 },
-                            { id: 'tq-23', name: '貢丸', price: 30 },
-                            { id: 'tq-24', name: '鑫鑫腸', price: 25 },
-                            { id: 'tq-25', name: '黑輪', price: 25 },
-                            { id: 'tq-26', name: '甜米血', price: 30 },
-                            { id: 'tq-27', name: '蘿蔔糕', price: 25 },
-                            { id: 'tq-28', name: '芋巧', price: 35 },
-                            { id: 'tq-29', name: '米腸', price: 30 },
-                            { id: 'tq-30', name: '芋頭', price: 25 },
-                            { id: 'tq-31', name: '米血', price: 20 },
-                            { id: 'tq-32', name: '皮蛋', price: 25 },
-                            { id: 'tq-33', name: '大熱狗', price: 35 },
-                            { id: 'tq-34', name: '洋蔥圈（5個）', price: 40 },
-                            { id: 'tq-35', name: '豆皮', price: 30 },
-                            { id: 'tq-36', name: '起司條（2條）', price: 40 },
-                            { id: 'tq-37', name: '柳葉魚（4條）', price: 60 }
-                        ]
-                    },
-                    {
-                        name: '蔬菜',
-                        items: [
-                            { id: 'tq-38', name: '四季豆', price: 40 },
-                            { id: 'tq-39', name: '香菇', price: 25 },
-                            { id: 'tq-40', name: '杏包菇', price: 40 }
-                        ]
-                    }
-                ]
-            }
-        };
-
-        // 狀態
-        let currentStoreId = null;
-        let currentRole = 'host'; // 'host' | 'customer'
-        let currentCategory = 'ALL';
-        let currentSpice = '正常';
-        let cart = {}; // key: itemId|variantLabel -> { itemId, name, variantLabel, price, marketPrice, qty }
-        let orders = [];
-        let storeMeta = { closed: false, roundId: 1 };
-        let unsubscribeOrders = null;
-        let unsubscribeMeta = null;
-        let isAuthReady = false;
-
-        // Cookie 工具
-        function setCookie(name, value, days = 30) {
-            const expires = new Date(Date.now() + days * 864e5).toUTCString();
-            document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`;
-        }
-
-        function getCookie(name) {
-            const match = document.cookie.match(new RegExp('(^| )' + encodeURIComponent(name) + '=([^;]+)'));
-            return match ? decodeURIComponent(match[2]) : null;
-        }
-
-        function showToast(message) {
-            const toast = document.getElementById('toast');
-            toast.textContent = message;
-            toast.classList.remove('hidden');
-            clearTimeout(window.__toastTimer);
-            window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
-        }
-
-        function saveStateToCookie() {
-            if (!currentStoreId) return;
-            const payload = {
-                cart,
-                spice: currentSpice,
-                note: document.getElementById('order-note-input')?.value || '',
-                ordersBackup: orders,
-                storeMeta
-            };
-            try {
-                setCookie(`group_buy_${currentStoreId}`, JSON.stringify(payload), 14);
-            } catch (err) {
-                console.warn('Cookie 寫入略過（可能超過容量）:', err);
-            }
-        }
-
-        function loadStateFromCookie(storeId) {
-            const savedName = getCookie('group_buy_customer_name') || '';
-            const nameInput = document.getElementById('customer-name-input');
-            if (nameInput) nameInput.value = savedName;
-
-            const raw = getCookie(`group_buy_${storeId}`);
-            if (!raw) {
-                cart = {};
-                currentSpice = STORES[storeId]?.spices?.includes('正常') ? '正常' : (STORES[storeId]?.spices?.[0] || '正常');
-                return;
-            }
-            try {
-                const parsed = JSON.parse(raw);
-                cart = parsed.cart || {};
-                currentSpice = parsed.spice || '正常';
-                const noteInput = document.getElementById('order-note-input');
-                if (noteInput) noteInput.value = parsed.note || '';
-                if (Array.isArray(parsed.ordersBackup) && orders.length === 0) {
-                    orders = parsed.ordersBackup;
-                }
-                if (parsed.storeMeta) {
-                    storeMeta = { ...storeMeta, ...parsed.storeMeta };
-                }
-            } catch (err) {
-                console.error('解析 Cookie 失敗:', err);
-            }
-        }
-
-        function syncNameFromInput(val) {
-            setCookie('group_buy_customer_name', val.trim(), 30);
-        }
-
-        function isStoreClosed() {
-            return Boolean(storeMeta.closed);
-        }
-
-        function syncClosedUI() {
-            const closed = isStoreClosed();
-            const banner = document.getElementById('closed-order-banner');
-            const submitBtn = document.getElementById('submit-order-btn');
-            const badge = document.getElementById('summary-status-badge');
-            const toggleBtn = document.getElementById('toggle-close-btn');
-            const copyNewBtn = document.getElementById('copy-and-new-btn');
-
-            if (banner) banner.classList.toggle('hidden', !closed);
-            if (submitBtn) {
-                submitBtn.disabled = closed;
-                submitBtn.classList.toggle('opacity-50', closed);
-                submitBtn.classList.toggle('cursor-not-allowed', closed);
-            }
-            if (badge) {
-                badge.textContent = closed ? '已結單' : '收單中';
-                badge.className = closed
-                    ? 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800'
-                    : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
-            }
-            if (toggleBtn) {
-                toggleBtn.textContent = closed ? '恢復收單' : '結單停止收單';
-                toggleBtn.className = closed
-                    ? 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition'
-                    : 'px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold transition';
-            }
-            if (copyNewBtn) copyNewBtn.classList.toggle('hidden', !closed);
-        }
-
-        function goHome() {
-            currentStoreId = null;
-            if (unsubscribeOrders) unsubscribeOrders();
-            if (unsubscribeMeta) unsubscribeMeta();
-            document.getElementById('header-title').textContent = '金山宵夜團購系統';
-            document.getElementById('header-subtitle').textContent = '請選擇店家開始開團或點餐';
-            document.getElementById('header-nav').classList.add('hidden');
-            document.getElementById('view-menu').classList.add('hidden');
-            document.getElementById('view-summary').classList.add('hidden');
-            document.getElementById('mobile-bottom-bar').classList.add('hidden');
-            document.getElementById('view-home').classList.remove('hidden');
-        }
-
-        function selectStore(storeId, role = 'host') {
-            const store = STORES[storeId];
-            if (!store) return;
-
-            currentStoreId = storeId;
-            currentRole = role === 'customer' ? 'customer' : 'host';
-            currentCategory = 'ALL';
-
-            document.getElementById('header-title').textContent = `${store.name}（${currentRole === 'customer' ? '顧客端' : '團購端'}）`;
-            document.getElementById('header-subtitle').textContent = store.subtitle;
-            document.getElementById('view-home').classList.add('hidden');
-
-            const nav = document.getElementById('header-nav');
-            const summaryTab = document.getElementById('tab-summary');
-            const hostActions = document.getElementById('host-link-actions');
-
-            if (currentRole === 'host') {
-                nav.classList.remove('hidden');
-                summaryTab.classList.remove('hidden');
-                hostActions.classList.remove('hidden');
-            } else {
-                nav.classList.add('hidden');
-                summaryTab.classList.add('hidden');
-                hostActions.classList.add('hidden');
-            }
-
-            loadStateFromCookie(storeId);
-            subscribeStoreListeners(storeId);
-            renderCategoryTabs();
-            renderSpiceOptions();
-            renderMenu();
-            renderCart();
-            syncClosedUI();
-
-            switchTab(currentRole === 'customer' ? 'menu' : 'summary');
-        }
-
-        function switchTab(tab) {
-            const menuView = document.getElementById('view-menu');
-            const summaryView = document.getElementById('view-summary');
-            const tabMenu = document.getElementById('tab-menu');
-            const tabSummary = document.getElementById('tab-summary');
-            const bottomBar = document.getElementById('mobile-bottom-bar');
-
-            if (tab === 'summary' && currentRole === 'host') {
-                menuView.classList.add('hidden');
-                summaryView.classList.remove('hidden');
-                bottomBar.classList.add('hidden');
-                tabSummary.className = 'px-3 py-1.5 rounded-lg text-sm font-bold bg-white text-stone-900 shadow-sm transition';
-                tabMenu.className = 'px-3 py-1.5 rounded-lg text-sm font-bold text-stone-600 hover:text-stone-900 transition';
-                renderSummary();
-            } else {
-                summaryView.classList.add('hidden');
-                menuView.classList.remove('hidden');
-                bottomBar.classList.remove('hidden');
-                tabMenu.className = 'px-3 py-1.5 rounded-lg text-sm font-bold bg-white text-stone-900 shadow-sm transition';
-                tabSummary.className = 'px-3 py-1.5 rounded-lg text-sm font-bold text-stone-600 hover:text-stone-900 transition';
-            }
-        }
-
-        function subscribeStoreListeners(storeId) {
-            if (unsubscribeOrders) unsubscribeOrders();
-            if (unsubscribeMeta) unsubscribeMeta();
-
-            if (!isAuthReady) return;
-
-            const metaRef = doc(db, 'group_meta', storeId);
-            unsubscribeMeta = onSnapshot(
-                metaRef,
-                (snap) => {
-                    if (snap.exists()) {
-                        storeMeta = { closed: false, roundId: 1, ...snap.data() };
-                        saveStateToCookie();
-                        syncClosedUI();
-                        listenToRoundOrders(storeId, storeMeta.roundId || 1);
-                    } else {
-                        listenToRoundOrders(storeId, 1);
-                    }
-                },
-                (err) => {
-                    console.warn('Meta 監聽失敗:', err);
-                }
-            );
-        }
-
-        function listenToRoundOrders(storeId, roundId) {
-            if (unsubscribeOrders) unsubscribeOrders();
-            const q = query(
-                collection(db, 'group_orders'),
-                where('storeId', '==', storeId),
-                where('roundId', '==', roundId)
-            );
-            unsubscribeOrders = onSnapshot(
-                q,
-                (snapshot) => {
-                    orders = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-                    orders.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
-                    saveStateToCookie();
-                    document.getElementById('summary-count').textContent = String(orders.length);
-                    renderSummary();
-                },
-                (err) => {
-                    console.warn('訂單監聽失敗:', err);
-                }
-            );
-        }
-
-        function renderCategoryTabs() {
-            const store = STORES[currentStoreId];
-            const container = document.getElementById('category-tabs');
-            const names = ['ALL', ...store.categories.map((c) => c.name)];
-            container.innerHTML = names
-                .map((cat) => {
-                    const active = currentCategory === cat;
-                    return `
-                        <button
-                            type="button"
-                            onclick="setCategory('${cat}')"
-                            class="px-3 py-1.5 rounded-full text-xs font-bold transition ${
-                                active ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-                            }"
-                        >
-                            ${cat === 'ALL' ? '全部品項' : cat}
-                        </button>
-                    `;
-                })
-                .join('');
-        }
-
-        function setCategory(cat) {
-            currentCategory = cat;
-            renderCategoryTabs();
-            renderMenu();
-        }
-
-        function renderSpiceOptions() {
-            const store = STORES[currentStoreId];
-            const container = document.getElementById('spice-options');
-            container.innerHTML = store.spices
-                .map((spice) => {
-                    const active = currentSpice === spice;
-                    return `
-                        <button
-                            type="button"
-                            onclick="setSpice('${spice}')"
-                            class="px-3 py-1 rounded-full text-xs font-bold transition ${
-                                active ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-900 hover:bg-amber-100'
-                            }"
-                        >
-                            ${spice}
-                        </button>
-                    `;
-                })
-                .join('');
-        }
-
-        function setSpice(spice) {
-            currentSpice = spice;
-            renderSpiceOptions();
-            renderCart();
-            saveStateToCookie();
-        }
-
-        function renderMenu() {
-            const store = STORES[currentStoreId];
-            const container = document.getElementById('menu-container');
-            const categories = currentCategory === 'ALL'
-                ? store.categories
-                : store.categories.filter((c) => c.name === currentCategory);
-
-            container.innerHTML = categories
-                .map(
-                    (cat) => `
-                        <div class="bg-white rounded-[24px] p-5 border border-stone-200/90 shadow-sm space-y-3.5">
-                            <div class="flex items-center justify-between border-b border-stone-100 pb-2.5">
-                                <h3 class="text-base font-black text-stone-900">${cat.name}</h3>
-                                <span class="text-xs font-semibold text-stone-400">${cat.items.length} 項</span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                ${cat.items
-                                    .map((item) => {
-                                        if (item.variants) {
-                                            return `
-                                                <div class="p-3.5 rounded-2xl border border-stone-200/80 bg-[#faf8f5] flex flex-col justify-between gap-2.5">
-                                                    <div class="font-extrabold text-stone-900 text-sm">${item.name}</div>
-                                                    <div class="flex flex-wrap gap-1.5">
-                                                        ${item.variants
-                                                            .map((v) => {
-                                                                const key = `${item.id}|${v.label}`;
-                                                                const qty = cart[key]?.qty || 0;
-                                                                return `
-                                                                    <div class="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-white border ${
-                                                                        qty > 0 ? 'border-amber-500 bg-amber-50/70' : 'border-stone-200'
-                                                                    } text-xs font-extrabold">
-                                                                        <span class="text-stone-800 pr-0.5">${v.label} $${v.price}</span>
-                                                                        ${
-                                                                            qty > 0
-                                                                                ? `
-                                                                                    <button type="button" onclick="changeCartQty('${key}', -1)" class="w-6 h-6 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 font-black transition">-</button>
-                                                                                    <span class="w-4 text-center text-amber-700">${qty}</span>
-                                                                                    <button type="button" onclick="changeCartQty('${key}', 1)" class="w-6 h-6 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black transition">+</button>
-                                                                                `
-                                                                                : `
-                                                                                    <button type="button" onclick="addToCart('${item.id}', '${item.name}', '${v.label}', ${v.price}, false)" class="px-2 h-6 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black transition">+</button>
-                                                                                `
-                                                                        }
-                                                                    </div>
-                                                                `;
-                                                            })
-                                                            .join('')}
-                                                    </div>
-                                                </div>
-                                            `;
-                                        }
-                                        const key = `${item.id}|`;
-                                        const qty = cart[key]?.qty || 0;
-                                        return `
-                                            <div class="p-3.5 rounded-2xl border ${
-                                                qty > 0 ? 'border-amber-400 bg-amber-50/60' : 'border-stone-200/80 bg-[#faf8f5]'
-                                            } flex items-center justify-between gap-2">
-                                                <div class="min-w-0">
-                                                    <div class="font-extrabold text-stone-900 text-sm truncate">${item.name}</div>
-                                                    <div class="text-xs font-bold ${item.marketPrice ? 'text-amber-800' : 'text-stone-500'}">
-                                                        ${item.marketPrice ? '時價' : `$${item.price}`}
-                                                    </div>
-                                                </div>
-                                                <div class="flex items-center gap-1.5 shrink-0">
-                                                    ${
-                                                        qty > 0
-                                                            ? `
-                                                                <button type="button" onclick="changeCartQty('${key}', -1)" class="w-7 h-7 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-800 font-black transition">-</button>
-                                                                <span class="w-5 text-center text-sm font-black text-amber-700">${qty}</span>
-                                                                <button type="button" onclick="changeCartQty('${key}', 1)" class="w-7 h-7 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-black transition">+</button>
-                                                            `
-                                                            : `
-                                                                <button type="button" onclick="addToCart('${item.id}', '${item.name}', '', ${item.price}, ${Boolean(item.marketPrice)})" class="menu-item-btn px-3 h-7 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-black transition">+</button>
-                                                            `
-                                                    }
-                                                </div>
-                                            </div>
-                                        `;
-                                    })
-                                    .join('')}
-                            </div>
-                        </div>
-                    `
-                )
-                .join('');
-        }
-
-        function addToCart(itemId, name, variantLabel, price, marketPrice) {
-            const key = `${itemId}|${variantLabel}`;
-            if (!cart[key]) {
-                cart[key] = { itemId, name, variantLabel, price, marketPrice, qty: 0 };
-            }
-            cart[key].qty += 1;
-            renderMenu();
-            renderCart();
-            saveStateToCookie();
-            showToast(`已加入 ${name}${variantLabel ? `（${variantLabel}）` : ''}`);
-        }
-
-        function changeCartQty(key, delta) {
-            if (!cart[key]) return;
-            cart[key].qty += delta;
-            if (cart[key].qty <= 0) delete cart[key];
-            renderMenu();
-            renderCart();
-            saveStateToCookie();
-        }
-
-        function clearCart() {
-            cart = {};
-            renderMenu();
-            renderCart();
-            saveStateToCookie();
-        }
-
-        function clearCart() {
-            cart = {};
-            renderCart();
-            saveStateToCookie();
-        }
-
-        function renderCart() {
-            const container = document.getElementById('cart-items');
-            const entries = Object.entries(cart);
-            let total = 0;
-            let hasMarket = false;
-
-            if (entries.length === 0) {
-                container.innerHTML = '<p class="text-sm text-stone-400 text-center py-6">尚未選擇任何品項</p>';
-            } else {
-                container.innerHTML = entries
-                    .map(([key, item]) => {
-                        if (item.marketPrice) hasMarket = true;
-                        total += item.price * item.qty;
-                        return `
-                            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-stone-50 border border-stone-200/80">
-                                <div class="min-w-0">
-                                    <div class="text-sm font-bold text-stone-900 truncate">
-                                        ${item.name} ${item.variantLabel ? `<span class="text-xs text-amber-700">(${item.variantLabel})</span>` : ''}
-                                    </div>
-                                    <div class="text-xs text-stone-500">
-                                        ${item.marketPrice ? '時價' : `$${item.price}`} × ${item.qty}
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    <button type="button" onclick="changeCartQty('${key}', -1)" class="w-7 h-7 rounded-lg bg-white border border-stone-300 font-bold">-</button>
-                                    <span class="w-5 text-center text-sm font-bold">${item.qty}</span>
-                                    <button type="button" onclick="changeCartQty('${key}', 1)" class="w-7 h-7 rounded-lg bg-white border border-stone-300 font-bold">+</button>
-                                </div>
-                            </div>
-                        `;
-                    })
-                    .join('');
-            }
-
-            document.getElementById('cart-spice-label').textContent = currentSpice;
-            document.getElementById('cart-total').textContent = `$${total}`;
-            document.getElementById('mobile-cart-total').textContent = `$${total}`;
-            document.getElementById('market-price-notice').classList.toggle('hidden', !hasMarket);
-        }
-
-        async function submitOrder() {
-            if (isStoreClosed()) {
-                showToast('本團已結單，無法送出訂單');
-                return;
-            }
-            const nameInput = document.getElementById('customer-name-input');
-            const customerName = (nameInput?.value || '').trim();
-            if (!customerName) {
-                showToast('請先填寫你的姓名或暱稱');
-                nameInput?.focus();
-                return;
-            }
-
-            const items = Object.values(cart);
-            if (items.length === 0) {
-                showToast('請先選擇至少一項餐點');
-                return;
-            }
-
-            const note = (document.getElementById('order-note-input')?.value || '').trim();
-            const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
-            const hasMarket = items.some((i) => i.marketPrice);
-
-            const orderPayload = {
-                storeId: currentStoreId,
-                storeName: STORES[currentStoreId].name,
-                roundId: storeMeta.roundId || 1,
-                customerName,
-                spice: currentSpice,
-                note,
-                items,
-                total,
-                hasMarket,
-                createdAt: serverTimestamp(),
-                localTime: Date.now()
-            };
-
-            try {
-                if (isAuthReady) {
-                    await addDoc(collection(db, 'group_orders'), orderPayload);
-                } else {
-                    orders.push({ id: `local-${Date.now()}`, ...orderPayload });
-                }
-
-                setCookie('group_buy_customer_name', customerName, 30);
-                cart = {};
-                document.getElementById('order-note-input').value = '';
-                renderCart();
-                saveStateToCookie();
-
-                if (currentRole === 'customer') {
-                    const banner = document.getElementById('customer-submitted-banner');
-                    document.getElementById('customer-submitted-text').textContent = `已送出 ${customerName} 的訂單給團購主！`;
-                    banner.classList.remove('hidden');
-                }
-                showToast('訂單已送出！');
-            } catch (err) {
-                console.error('送出訂單失敗:', err);
-                showToast('送出失敗，請檢查 Firebase 規則或網路');
-            }
-        }
-
-        function resetCustomerSubmissionBanner() {
-            document.getElementById('customer-submitted-banner').classList.add('hidden');
-        }
-
-        async function toggleCloseOrder() {
-            if (!currentStoreId) return;
-            const nextClosed = !isStoreClosed();
-            storeMeta = { ...storeMeta, closed: nextClosed };
-            syncClosedUI();
-            saveStateToCookie();
-
-            if (isAuthReady) {
-                try {
-                    await setDoc(doc(db, 'group_meta', currentStoreId), storeMeta, { merge: true });
-                } catch (err) {
-                    console.warn('更新結單狀態失敗:', err);
-                }
-            }
-            showToast(nextClosed ? '已結單並停止收單' : '已恢復收單');
-        }
-
-        function buildSummaryText() {
-            const store = STORES[currentStoreId];
-            const lines = [`【${store.name}】第 ${storeMeta.roundId || 1} 團明細`];
-            const agg = {};
-            let total = 0;
-
-            orders.forEach((o) => {
-                total += o.total || 0;
-                (o.items || []).forEach((it) => {
-                    const k = `${it.name}${it.variantLabel ? `(${it.variantLabel})` : ''} [${o.spice || '正常'}]`;
-                    agg[k] = (agg[k] || 0) + it.qty;
-                });
-            });
-
-            lines.push('--- 向店家叫餐彙整 ---');
-            Object.entries(agg).forEach(([k, qty]) => lines.push(`${k} x${qty}`));
-
-            lines.push('--- 每人明細 ---');
-            orders.forEach((o) => {
-                const detail = (o.items || [])
-                    .map((it) => `${it.name}${it.variantLabel ? `(${it.variantLabel})` : ''}x${it.qty}`)
-                    .join('、');
-                lines.push(`${o.customerName}（辣度:${o.spice || '正常'}）：${detail} = $${o.total}${o.hasMarket ? '+時價' : ''}${o.note ? ` [${o.note}]` : ''}`);
-            });
-
-            lines.push(`總份數：${orders.length}｜預估總金額：$${total}`);
-            return lines.join('\n');
-        }
-
-        async function copyText(text, successMsg) {
-            try {
-                await navigator.clipboard.writeText(text);
-                showToast(successMsg);
-            } catch {
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                ta.remove();
-                showToast(successMsg);
-            }
-        }
-
-        function copySummaryText() {
-            copyText(buildSummaryText(), '已複製叫餐明細');
-        }
-
-        async function copyAndStartNewRound() {
-            await copyText(buildSummaryText(), '已複製明細，正在開啟新的一單...');
-            const oldRoundId = storeMeta.roundId || 1;
-            const newRoundId = oldRoundId + 1;
-
-            if (isAuthReady) {
-                try {
-                    const snap = await getDocs(
-                        query(
-                            collection(db, 'group_orders'),
-                            where('storeId', '==', currentStoreId),
-                            where('roundId', '==', oldRoundId)
-                        )
-                    );
-                    await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
-                    storeMeta = { closed: false, roundId: newRoundId };
-                    await setDoc(doc(db, 'group_meta', currentStoreId), storeMeta);
-                } catch (err) {
-                    console.error('開新單失敗:', err);
-                }
-            }
-
-            orders = [];
-            storeMeta = { closed: false, roundId: newRoundId };
-            saveStateToCookie();
-            syncClosedUI();
-            renderSummary();
-            showToast(`已開啟第 ${newRoundId} 團`);
-        }
-
-        async function deleteOrder(orderId) {
-            if (isAuthReady && !String(orderId).startsWith('local-')) {
-                try {
-                    await deleteDoc(doc(db, 'group_orders', orderId));
-                    showToast('已刪除訂單');
-                    return;
-                } catch (err) {
-                    console.error('刪除失敗:', err);
-                }
-            }
-            orders = orders.filter((o) => o.id !== orderId);
-            saveStateToCookie();
-            renderSummary();
-        }
-
-        function renderSummary() {
-            const peopleEl = document.getElementById('summary-people-count');
-            const totalEl = document.getElementById('summary-total-amount');
-            const countBadge = document.getElementById('summary-count');
-            const aggList = document.getElementById('item-summary-list');
-            const ordersList = document.getElementById('orders-list');
-
-            if (!peopleEl) return;
-
-            const totalAmount = orders.reduce((sum, o) => sum + (o.total || 0), 0);
-            peopleEl.textContent = String(orders.length);
-            totalEl.textContent = `$${totalAmount}`;
-            countBadge.textContent = String(orders.length);
-
-            const agg = {};
-            orders.forEach((o) => {
-                (o.items || []).forEach((it) => {
-                    const key = `${it.name}${it.variantLabel ? `(${it.variantLabel})` : ''} · ${o.spice || '正常'}`;
-                    agg[key] = (agg[key] || 0) + it.qty;
-                });
-            });
-
-            const aggEntries = Object.entries(agg);
-            aggList.innerHTML = aggEntries.length
-                ? aggEntries
-                      .map(
-                          ([label, qty]) => `
-                              <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-stone-50 border border-stone-200">
-                                  <span class="font-semibold text-stone-800">${label}</span>
-                                  <span class="font-black text-amber-700">x${qty}</span>
-                              </div>
-                          `
-                      )
-                      .join('')
-                : '<p class="text-stone-400 col-span-full">目前還沒有訂單</p>';
-
-            ordersList.innerHTML = orders.length
-                ? orders
-                      .map(
-                          (o) => `
-                              <div class="p-4 rounded-2xl border border-stone-200 bg-stone-50/50 flex flex-wrap items-start justify-between gap-3">
-                                  <div class="space-y-1">
-                                      <div class="flex items-center gap-2">
-                                          <span class="font-extrabold text-stone-900">${o.customerName}</span>
-                                          <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900">${o.spice || '正常'}</span>
-                                          <span class="text-sm font-black text-stone-900">$${o.total}${o.hasMarket ? '+時價' : ''}</span>
-                                      </div>
-                                      <div class="text-sm text-stone-700">
-                                          ${(o.items || [])
-                                              .map((it) => `${it.name}${it.variantLabel ? `(${it.variantLabel})` : ''} x${it.qty}`)
-                                              .join('、')}
-                                      </div>
-                                      ${o.note ? `<div class="text-xs text-stone-500">備註：${o.note}</div>` : ''}
-                                  </div>
-                                  <button
-                                      type="button"
-                                      onclick="deleteOrder('${o.id}')"
-                                      class="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-stone-200 text-xs font-bold text-rose-600 transition"
-                                  >
-                                      刪除
-                                  </button>
-                              </div>
-                          `
-                      )
-                      .join('')
-                : '<p class="text-sm text-stone-400 text-center py-6">尚無團員送出訂單</p>';
-        }
-
-        function buildShareUrl(storeId, role) {
-            const url = new URL(window.location.href);
-            url.searchParams.set('store', storeId);
-            url.searchParams.set('role', role);
-            return url.toString();
-        }
-
-        function copyCustomerLink(storeId = currentStoreId) {
-            if (!storeId) return;
-            copyText(buildShareUrl(storeId, 'customer'), '已複製顧客點餐連結');
-        }
-
-        function copyHostLink(storeId = currentStoreId) {
-            if (!storeId) return;
-            copyText(buildShareUrl(storeId, 'host'), '已複製團購端連結');
-        }
-
-        Object.assign(window, {
-            goHome,
-            selectStore,
-            switchTab,
-            setCategory,
-            setSpice,
-            addToCart,
-            changeCartQty,
-            clearCart,
-            syncNameFromInput,
-            submitOrder,
-            resetCustomerSubmissionBanner,
-            toggleCloseOrder,
-            copySummaryText,
-            copyAndStartNewRound,
-            deleteOrder,
-            copyCustomerLink,
-            copyHostLink,
-            retryFirebaseConnect
-        });
-
-        // 啟動 Firebase 匿名登入與網址參數初始化
-        let authTimeoutTimer = null;
-        let lastAuthErrorReason = '';
-
-        function setSyncStatus(mode, detail = '') {
-            const statusEl = document.getElementById('sync-status');
-            if (!statusEl) return;
-            if (mode === 'connected') {
-                statusEl.textContent = '雲端已連線';
-                statusEl.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 hover:bg-emerald-200 transition cursor-pointer';
-                statusEl.title = 'Firestore 即時同步中（點擊可重新連線）';
-            } else if (mode === 'connecting') {
-                statusEl.textContent = '連線中...';
-                statusEl.className = 'px-3 py-1 rounded-full text-xs font-bold bg-stone-100 text-stone-600 border border-stone-200 hover:bg-stone-200 transition cursor-pointer';
-                statusEl.title = detail || '正在進行匿名登入';
-            } else {
-                const shortReason = detail ? `（${detail.slice(0, 14)}）` : '';
-                statusEl.textContent = `本機 Cookie 模式${shortReason}`;
-                statusEl.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200 hover:bg-amber-200 transition cursor-pointer';
-                statusEl.title = `${detail || '未連上 Firebase'} — 點擊重試`;
-            }
-        }
-
-        function formatFirebaseError(err) {
-            const code = err?.code || '';
-            if (code === 'auth/admin-restricted-operation' || code === 'auth/operation-not-allowed') {
-                return 'Firebase 尚未開啟「匿名登入 (Anonymous)」';
-            }
-            if (code === 'permission-denied') {
-                return 'Firestore 規則拒絕讀寫（請檢查 rules）';
-            }
-            if (code === 'unavailable' || code === 'failed-precondition') {
-                return 'Firestore 資料庫尚未建立或網路中斷';
-            }
-            if (code === 'auth/network-request-failed') {
-                return 'Auth 網路被擋（可能是廣告阻擋器或預覽沙盒）';
-            }
-            return code || err?.message || '未知連線錯誤';
-        }
-
-        function startAnonymousAuth() {
-            clearTimeout(authTimeoutTimer);
-            setSyncStatus('connecting', '正在進行匿名登入...');
-
-            // 6 秒逾時保護：避免在無網路、沙盒或被阻擋時無限卡在「連線中...」
-            authTimeoutTimer = setTimeout(() => {
-                if (!isAuthReady) {
-                    const reason = lastAuthErrorReason || '連線逾時，已切換為本機 Cookie 模式';
-                    setSyncStatus('offline', reason);
-                }
-            }, 6000);
-
-            signInAnonymously(auth).catch((err) => {
-                clearTimeout(authTimeoutTimer);
-                const reason = formatFirebaseError(err);
-                lastAuthErrorReason = reason;
-                console.warn('匿名登入失敗:', err);
-                isAuthReady = false;
-                setSyncStatus('offline', reason);
-                showToast(`Firebase 連線失敗：${reason}`);
-            });
-        }
-
-        function retryFirebaseConnect() {
-            showToast('正在重新連線 Firebase...');
-            startAnonymousAuth();
-        }
-
-        onAuthStateChanged(auth, (user) => {
-            if (user) {
-                clearTimeout(authTimeoutTimer);
-                lastAuthErrorReason = '';
-                isAuthReady = true;
-                setSyncStatus('connected');
-                if (currentStoreId) subscribeStoreListeners(currentStoreId);
-            } else {
-                isAuthReady = false;
-            }
-        });
-
-        startAnonymousAuth();
-
-        const params = new URLSearchParams(window.location.search);
-        const initStore = params.get('store');
-        const initRole = params.get('role') === 'customer' ? 'customer' : 'host';
-        if (initStore && STORES[initStore]) {
-            selectStore(initStore, initRole);
-        }
-    </script>
-</body>
-</html>
-```
+<body>
+<div id="app" class="min-h-screen">
+<header class="sticky top-0 z-30 border-b border-white/10 bg-[#11100e]/90 backdrop-blur-xl">
+ <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+  <button id="brandHome" class="text-left"><div class="text-xs tracking-[.25em] text-amber-300">JINSHAN · LATE NIGHT</div><div class="font-black text-lg sm:text-xl">金山宵夜團購</div></button>
+  <div class="flex items-center gap-2"><span id="roleBadge" class="pill hide"></span><button id="backHome" class="btn btn-dark text-sm hide">返回店家</button></div>
+ </div>
+</header>
+<main class="max-w-7xl mx-auto px-4 py-6 sm:py-9">
+ <section id="homeView">
+  <div class="rounded-3xl p-6 sm:p-9 mb-7 border border-amber-200/10" style="background:radial-gradient(circle at 85% 10%,#68451e 0,transparent 35%),linear-gradient(130deg,#30271b,#171512)">
+   <p class="text-amber-300 text-sm tracking-widest mb-2">TONIGHT'S GROUP ORDER</p><h1 class="text-3xl sm:text-5xl font-black leading-tight">今晚吃什麼？<br><span class="text-amber-300">一起點，免煩惱。</span></h1><p class="muted mt-4 max-w-xl">選擇店家開始點餐。顧客連結只提供點餐與送單狀態，團購管理畫面僅供主揪使用。</p>
+  </div>
+  <div class="flex items-end justify-between mb-4"><div><div class="text-xs text-amber-300 tracking-widest">SELECT A STORE</div><h2 class="text-2xl font-bold">選擇店家</h2></div><span class="muted text-sm">3 間合作店家</span></div>
+  <div id="storeCards" class="grid md:grid-cols-3 gap-4"></div>
+  <div class="mt-8 text-xs muted leading-relaxed">提醒：菜單依你提供的照片建檔；照片中不清楚或沒有標價的品項會標示「時價／待確認」，送單前請與店家確認。</div>
+ </section>
+
+ <section id="customerView" class="hide">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-5"><div><div class="text-xs text-amber-300 tracking-widest">CUSTOMER ORDER</div><h1 id="customerTitle" class="text-2xl sm:text-3xl font-black"></h1><p id="roundLabel" class="muted text-sm mt-1"></p></div><span id="acceptBadge" class="pill">收單中</span></div>
+  <div class="grid lg:grid-cols-[1fr_340px] gap-5 items-start">
+   <div><div class="flex gap-2 overflow-x-auto pb-3 mb-2" id="categoryTabs"></div><div id="menuGrid" class="menu-grid"></div></div>
+   <aside class="glass rounded-3xl p-4 sm:p-5 lg:sticky lg:top-24">
+    <div class="flex items-center justify-between mb-3"><h2 class="font-bold text-xl">你的購物車</h2><span id="cartCount" class="pill">0 項</span></div>
+    <label class="block text-sm muted mb-2" for="customerName">怎麼稱呼你？</label><input id="customerName" maxlength="24" placeholder="輸入姓名／暱稱" autocomplete="name">
+    <div id="cartItems" class="my-4 space-y-3 max-h-[38vh] overflow-y-auto"><p class="muted text-sm py-4 text-center">還沒選餐點，逛逛菜單吧！</p></div>
+    <div class="border-t border-white/10 pt-3 flex justify-between items-center"><span class="muted">預估總額</span><strong id="cartTotal" class="text-2xl price">$0</strong></div>
+    <p class="text-xs muted mt-2">時價品項不列入預估金額，實際金額以店家確認為準。</p>
+    <button id="submitOrder" class="btn btn-gold w-full mt-4">送出訂單</button><p id="customerStatus" class="text-sm mt-3 text-center muted" aria-live="polite"></p>
+   </aside>
+  </div>
+ </section>
+
+ <section id="hostView" class="hide">
+  <div class="flex flex-wrap justify-between items-end gap-3 mb-5"><div><div class="text-xs text-amber-300 tracking-widest">HOST DASHBOARD</div><h1 id="hostTitle" class="text-2xl sm:text-3xl font-black"></h1><p id="hostRound" class="muted text-sm mt-1"></p></div><span id="hostAcceptBadge" class="pill">收單中</span></div>
+  <div class="grid sm:grid-cols-3 gap-3 mb-5">
+   <div class="glass rounded-2xl p-4"><p class="muted text-sm">訂單份數</p><p id="statQty" class="text-3xl font-black mt-1">0</p></div>
+   <div class="glass rounded-2xl p-4"><p class="muted text-sm">顧客人數</p><p id="statPeople" class="text-3xl font-black mt-1">0</p></div>
+   <div class="glass rounded-2xl p-4"><p class="muted text-sm">預估總額</p><p id="statTotal" class="text-3xl font-black mt-1 text-amber-300">$0</p></div>
+  </div>
+  <div class="glass rounded-3xl p-4 mb-5">
+   <div class="flex flex-wrap gap-2">
+    <button id="copyCustomer" class="btn btn-dark text-sm">複製顧客連結</button><button id="copyHost" class="btn btn-dark text-sm">複製團購端連結</button><button id="toggleClose" class="btn btn-gold text-sm">結單／重新收單</button><button id="copyDetail" class="btn btn-dark text-sm">複製團購明細</button><button id="newRound" class="btn btn-dark text-sm">複製明細並開新單</button>
+   </div><p id="hostStatus" class="text-sm muted mt-3" aria-live="polite"></p>
+  </div>
+  <div class="glass rounded-3xl p-4 sm:p-5"><div class="flex justify-between items-center mb-4"><h2 class="font-bold text-xl">即時團購總表</h2><span id="liveLabel" class="pill">連線中</span></div><div id="orderSummary" class="space-y-4"><p class="muted">目前還沒有訂單。</p></div></div>
+ </section>
+
+ <section id="loginView" class="hide max-w-md mx-auto glass rounded-3xl p-6">
+  <div class="text-xs text-amber-300 tracking-widest">HOST SIGN IN</div><h1 class="text-2xl font-black mt-1 mb-2">團購主登入</h1><p class="muted text-sm mb-5">請使用 Firebase Authentication 已建立的管理員 Email／密碼登入。</p>
+  <label class="text-sm muted">管理員 Email</label><input id="hostEmail" type="email" autocomplete="username" class="mt-1 mb-3">
+  <label class="text-sm muted">密碼</label><input id="hostPassword" type="password" autocomplete="current-password" class="mt-1 mb-4">
+  <button id="hostLogin" class="btn btn-gold w-full">登入團購端</button><p id="loginStatus" class="text-sm muted mt-3"></p>
+ </section>
+</main>
+<footer class="max-w-7xl mx-auto px-4 py-8 text-center text-xs muted">金山宵夜團購 · 讓今晚的宵夜簡單一點</footer>
+</div>
+<div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 glass rounded-full px-5 py-3 text-sm shadow-2xl hide"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getFirestore, collection, doc, getDoc, setDoc, addDoc, onSnapshot, query, orderBy, serverTimestamp, runTransaction, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getAuth, signInAnonymously, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+const firebaseConfig = {
+ apiKey:"AIzaSyAJ5jQVlPMgiCI3hliUiCeVeB7iif9mZeg",
+ authDomain:"meat-pos0.firebaseapp.com",
+ projectId:"meat-pos0",
+ storageBucket:"meat-pos0.firebasestorage.app",
+ messagingSenderId:"819342700145",
+ appId:"1:819342700145:web:b1ed02397ea5207cd1b5d0",
+ measurementId:"G-5DX8V122SF"
+};
+const app=initializeApp(firebaseConfig), db=getFirestore(app), auth=getAuth(app);
+
+// 菜單資料：price=null 代表時價或照片未能辨識價格；可直接在此維護。
+const STORES={
+ qili:{name:"金山七里香家味碳烤",subtitle:"碳烤・油炸・蔬菜",emoji:"🔥",tone:"from-amber-700/30",categories:{
+ "碳烤類":[["肉串",30],["雞腸子",20],["雞心",20],["雞胗",20],["百頁豆腐",20],["米血",25],["芋粿",20],["雞皮",20],["鑫鑫腸",15],["鱈魚丸",20],["小貢丸",20],["花枝丸",35],["雞腿",70],["香菇",20],["雞脖子",25],["雞翅膀",30],["雞屁股",25],["基隆甜不辣",20],["豆干",25],["豆皮",25],["沙茶",20],["糯米腸",30],["玉米",null],["碳烤雞排",75],["月亮蝦餅",45],["麥克雞塊",25]],
+ "油炸類":[["鹹酥雞",50],["鹹酥雞（大份）",100],["魷魚",50],["魷魚（大份）",100],["地瓜薯條",30,"梅粉／胡椒"],["甜不辣",30],["銀絲卷",20]],
+ "蔬菜":[["四季豆",30],["青椒",30],["花椰菜",30],["杏鮑菇",30],["玉米筍",30]]
+ }},
+ first:{name:"金山第一家鹹酥雞",subtitle:"炸物主食・丸類・點心",emoji:"🍗",tone:"from-yellow-700/30",categories:{
+ "炸物主食":[["雞排",80],["無骨鹽酥雞",60],["魷魚",60],["甜不辣",35],["花枝",35],["雞皮",40],["雞心",30],["雞胗",30],["雞屁股",20],["雞腿",null]],
+ "丸類與加工品":[["貢丸",20],["花枝丸",25],["魚丸",20],["鑫鑫腸",25],["米血",20],["豆干",20],["百頁豆腐",30],["甜不辣條",30]],
+ "澱粉與點心":[["薯條",35],["銀絲卷",25],["芋頭",30],["地瓜",30],["米腸",30],["糯米腸",30],["蛋餅皮",25],["巧克力饅頭",30]],
+ "蔬菜":[["四季豆",30],["玉米筍",30],["杏鮑菇",30],["香菇",30],["青椒",30]]
+ }},
+ taiwan:{name:"台灣奇雞",subtitle:"雞排・炸物・丸類點心",emoji:"🐔",tone:"from-rose-800/30",categories:{
+ "炸物主食":[["雞排（不切不剪）",85],["沾醬雞排",90],["顏酥雞",60],["魷魚",60],["甜不辣條",40],["地瓜薯條",40],["豆包",40],["玉米雞",50],["雞蛋豆腐",65],["湯圓",40],["銀絲卷",25],["四季豆",40],["雞百頁豆腐",40]],
+ "丸類與加工品":[["雞蛋丸",25],["魚酥",30],["魚薯",25],["鑫鑫腸",25],["蘿蔔糕",30],["芋米花",25],["米皮",35],["大洋豆",30],["起司柳葉",25],["雞柳",35],["杏鮑菇",30],["麥克雞塊",40]],
+ "澱粉與點心":[["心脆丸",25],["丸腸板",30],["陽板",25],["麻糬",25],["巧克力饅頭",35],["腸條",30],["血蛋",20],["狗圓",25],["圓皮條",35],["魚翅子",20],["菇",40]],
+ "蔬菜":[["高麗菜",30],["香菇",30],["杏鮑菇",30],["四季豆",30],["玉米筍",30]]
+ }}
+};
+const params=new URLSearchParams(location.search);
+let storeId=params.get("store"), role=params.get("role"), activeStore=null, round=1, accepting=true, cart={}, currentCategory="全部", orders=[], unsubOrders=null, unsubRound=null, authUser=null;
+const $=id=>document.getElementById(id), money=n=>"$"+Number(n||0).toLocaleString("zh-TW");
+function toast(s){$("toast").textContent=s;$("toast").classList.remove("hide");setTimeout(()=>$("toast").classList.add("hide"),2400)}
+function show(view){["homeView","customerView","hostView","loginView"].forEach(x=>$(x).classList.toggle("hide",x!==view));$("backHome").classList.toggle("hide",view==="homeView");$("roleBadge").classList.toggle("hide",view==="homeView");}
+function urlFor(id,r){const u=new URL(location.href);u.search="";u.searchParams.set("store",id);u.searchParams.set("role",r);return u.toString()}
+function copy(text){navigator.clipboard?.writeText(text).then(()=>toast("連結／明細已複製")).catch(()=>{prompt("請手動複製：",text)})}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderHome(){
+ show("homeView");$("storeCards").innerHTML=Object.entries(STORES).map(([id,s])=>`<article class="food-card rounded-3xl p-5 overflow-hidden relative"><div class="absolute -right-5 -top-8 text-8xl opacity-10">${s.emoji}</div><div class="text-4xl mb-4">${s.emoji}</div><div class="text-xs text-amber-300 tracking-widest mb-1">JINSHAN NIGHT FOOD</div><h3 class="font-black text-xl">${s.name}</h3><p class="muted text-sm mt-1 mb-5">${s.subtitle}</p><div class="grid grid-cols-2 gap-2"><button class="btn btn-gold text-sm" data-act="host" data-id="${id}">進入團購端</button><button class="btn btn-dark text-sm" data-act="preview" data-id="${id}">顧客預覽</button></div><button class="w-full btn btn-dark text-sm mt-2" data-act="copy" data-id="${id}">複製顧客連結</button></article>`).join("");
+}
+function flatMenu(){return Object.entries(activeStore.categories).flatMap(([cat,items])=>items.map(([name,price,note])=>({id:cat+"_"+name,name,price,note,category:cat})))}
+function renderMenu(){
+ const items=flatMenu(), cats=["全部",...Object.keys(activeStore.categories)];
+ $("categoryTabs").innerHTML=cats.map(c=>`<button class="pill whitespace-nowrap ${currentCategory===c?"bg-amber-300 text-black border-amber-300":""}" data-cat="${safe(c)}">${c}</button>`).join("");
+ const shown=items.filter(x=>currentCategory==="全部"||x.category===currentCategory);
+ $("menuGrid").innerHTML=shown.map(x=>`<article class="food-card rounded-2xl p-4 flex flex-col justify-between min-h-[130px]"><div><div class="text-xs muted mb-1">${x.category}</div><h3 class="font-bold">${x.name}</h3>${x.note?`<p class="text-xs text-amber-200 mt-1">${x.note}</p>`:""}</div><div class="flex items-center justify-between mt-4 gap-2"><span class="price">${x.price==null?"時價":money(x.price)}</span><div class="flex items-center gap-2"><button class="qty" data-delta="-1" data-item="${safe(x.id)}" aria-label="減少">−</button><b class="w-4 text-center">${cart[x.id]?.qty||0}</b><button class="qty" data-delta="1" data-item="${safe(x.id)}" aria-label="增加" ${!accepting?"disabled":""}>＋</button></div></div></article>`).join("");
+}
+function renderCart(){
+ const items=flatMenu().filter(x=>cart[x.id]?.qty>0);let total=0,count=0;
+ $("cartItems").innerHTML=items.length?items.map(x=>{count+=cart[x.id].qty;if(x.price!=null)total+=x.price*cart[x.id].qty;return `<div class="flex justify-between gap-2 text-sm"><div><b>${x.name}</b><div class="muted">${x.price==null?"時價":money(x.price)} × ${cart[x.id].qty}</div></div><b>${x.price==null?"—":money(x.price*cart[x.id].qty)}</b></div>`}).join(""):'<p class="muted text-sm py-4 text-center">還沒選餐點，逛逛菜單吧！</p>';
+ $("cartCount").textContent=count+" 份";$("cartTotal").textContent=money(total);$("submitOrder").disabled=!accepting||!items.length;$("submitOrder").classList.toggle("opacity-40",!accepting||!items.length);
+}
+async function getRound(){const ref=doc(db,"stores",storeId,"meta","current");let snap=await getDoc(ref);if(!snap.exists())await setDoc(ref,{round:1,accepting:true,updatedAt:serverTimestamp()});snap=await getDoc(ref);return snap.data()}
+async function startCustomer(){
+ await signInAnonymously(auth);const data=await getRound();round=data.round||1;accepting=data.accepting!==false;
+ $("customerTitle").textContent=activeStore.name;$("roundLabel").textContent=`第 ${round} 團 · 請選擇餐點`;$("acceptBadge").textContent=accepting?"收單中":"已結單";$("acceptBadge").className="pill "+(accepting?"text-green-300":"text-red-300");
+ $("customerName").value=decodeURIComponent(document.cookie.split("; ").find(x=>x.startsWith("jinshan_name="))?.split("=")[1]||"");
+ show("customerView");renderMenu();renderCart();
+ unsubRound=onSnapshot(doc(db,"stores",storeId,"meta","current"),s=>{if(s.exists()){round=s.data().round||1;accepting=s.data().accepting!==false;$("roundLabel").textContent=`第 ${round} 團 · 請選擇餐點`;$("acceptBadge").textContent=accepting?"收單中":"已結單";renderMenu();renderCart()}});
+}
+async function submitOrder(){
+ const name=$("customerName").value.trim();if(!name){$("customerStatus").textContent="請先填寫姓名／暱稱";$("customerName").focus();return}
+ const items=flatMenu().filter(x=>cart[x.id]?.qty>0).map(x=>({name:x.name,category:x.category,qty:cart[x.id].qty,price:x.price}));
+ if(!items.length)return;const total=items.reduce((s,x)=>s+(x.price||0)*x.qty,0);
+ $("submitOrder").disabled=true;$("customerStatus").textContent="正在送出…";
+ try{
+  await runTransaction(db,async tx=>{const metaRef=doc(db,"stores",storeId,"meta","current"),m=await tx.get(metaRef);if(!m.exists()||m.data().accepting===false)throw new Error("本團已結單，暫停收單");const nowRound=m.data().round||1;tx.set(doc(collection(db,"stores",storeId,"orders")), {round:nowRound,name,items,total,uid:auth.currentUser.uid,status:"已送出",createdAt:serverTimestamp()})});
+  document.cookie="jinshan_name="+encodeURIComponent(name)+"; max-age=31536000; path=/; SameSite=Lax";cart={};renderMenu();renderCart();$("customerStatus").textContent="訂單已送出！可以繼續加點，若要修改請聯絡主揪。";toast("送單成功");
+ }catch(e){$("customerStatus").textContent=e.message||"送出失敗，請稍後再試"}finally{$("submitOrder").disabled=false;renderCart()}
+}
+async function startHost(){
+ show("loginView");$("roleBadge").textContent="團購管理端";$("loginStatus").textContent="";
+}
+async function loadHost(){
+ const d=await getRound();round=d.round||1;accepting=d.accepting!==false;
+ $("hostTitle").textContent=activeStore.name;updateHostMeta();
+ if(unsubOrders)unsubOrders();if(unsubRound)unsubRound();
+ unsubOrders=onSnapshot(query(collection(db,"stores",storeId,"orders"),orderBy("createdAt","desc")),snap=>{orders=snap.docs.map(x=>({id:x.id,...x.data()})).filter(x=>x.round===round);renderSummary();$("liveLabel").textContent="即時同步中"});
+ unsubRound=onSnapshot(doc(db,"stores",storeId,"meta","current"),snap=>{if(snap.exists()){round=snap.data().round||1;accepting=snap.data().accepting!==false;orders=orders.filter(x=>x.round===round);updateHostMeta();renderSummary()}});
+ show("hostView");$("roleBadge").textContent="團購管理端";
+}
+function updateHostMeta(){$("hostRound").textContent=`第 ${round} 團`;$("hostAcceptBadge").textContent=accepting?"收單中":"已結單";$("hostAcceptBadge").className="pill "+(accepting?"text-green-300":"text-red-300");$("toggleClose").textContent=accepting?"結單／停止收單":"重新開放收單"}
+function renderSummary(){
+ let qty=0,total=0;const people=new Map();orders.forEach(o=>{const p=people.get(o.name)||{items:new Map(),total:0,qty:0};(o.items||[]).forEach(i=>{qty+=i.qty;p.qty+=i.qty;const old=p.items.get(i.name)||{qty:0,price:i.price};old.qty+=i.qty;p.items.set(i.name,old);if(i.price!=null){total+=i.price*i.qty;p.total+=i.price*i.qty}});people.set(o.name,p)});
+ $("statQty").textContent=qty;$("statPeople").textContent=people.size;$("statTotal").textContent=money(total);
+ if(!people.size){$("orderSummary").innerHTML='<p class="muted py-5 text-center">目前還沒有訂單，分享顧客連結開始揪團吧！</p>';return}
+ $("orderSummary").innerHTML=[...people].map(([name,p])=>`<article class="rounded-2xl bg-white/5 p-4"><div class="flex justify-between gap-2 mb-3"><h3 class="font-bold">${safe(name)}</h3><b class="text-amber-300">${money(p.total)}</b></div><div class="space-y-2">${[...p.items].map(([n,v])=>`<div class="flex justify-between text-sm"><span>${safe(n)}</span><span class="muted">× ${v.qty}　${v.price==null?"時價":money(v.price*v.qty)}</span></div>`).join("")}</div><div class="border-t border-white/10 mt-3 pt-2 text-right text-xs muted">共 ${p.qty} 份</div></article>`).join("");
+}
+function detailText(){let map=new Map();orders.forEach(o=>(o.items||[]).forEach(i=>{let x=map.get(i.name)||{qty:0,price:i.price};x.qty+=i.qty;map.set(i.name,x)}));let lines=[`${activeStore.name}｜第 ${round} 團團購明細`,`顧客數：${new Set(orders.map(o=>o.name)).size}`,`訂單數：${orders.length}`,"",...([...map].map(([n,x])=>`${n} × ${x.qty}　${x.price==null?"時價":money(x.qty*x.price)}`))];lines.push("",`預估總額：${money([...map.values()].reduce((s,x)=>s+(x.price||0)*x.qty,0))}`);lines.push("","顧客訂單：");orders.forEach(o=>lines.push(`${o.name}：${o.items.map(i=>`${i.name}×${i.qty}`).join("、")}`));return lines.join("\n")}
+$("storeCards").addEventListener("click",e=>{const b=e.target.closest("button[data-act]");if(!b)return;const id=b.dataset.id;if(b.dataset.act==="copy")copy(urlFor(id,"customer"));else if(b.dataset.act==="preview"){location.href=urlFor(id,"customer")}else{location.href=urlFor(id,"host")}});
+$("categoryTabs").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(b){currentCategory=b.dataset.cat;renderMenu()}});
+$("menuGrid").addEventListener("click",e=>{const b=e.target.closest("[data-delta]");if(!b||!accepting)return;const id=b.dataset.item;cart[id]??={qty:0};cart[id].qty=Math.max(0,cart[id].qty+Number(b.dataset.delta));if(!cart[id].qty)delete cart[id];renderMenu();renderCart()});
+$("submitOrder").onclick=submitOrder;$("customerName").addEventListener("input",e=>{document.cookie="jinshan_name="+encodeURIComponent(e.target.value)+"; max-age=31536000; path=/; SameSite=Lax"});
+$("backHome").onclick=()=>{if(unsubOrders)unsubOrders();if(unsubRound)unsubRound();location.href=location.pathname};$("brandHome").onclick=()=>location.href=location.pathname;
+$("hostLogin").onclick=async()=>{try{const cred=await signInWithEmailAndPassword(auth,$("hostEmail").value.trim(),$("hostPassword").value);authUser=cred.user;await loadHost()}catch(e){$("loginStatus").textContent="登入失敗："+(e.code||e.message)}};
+$("copyCustomer").onclick=()=>copy(urlFor(storeId,"customer"));$("copyHost").onclick=()=>copy(urlFor(storeId,"host"));$("copyDetail").onclick=()=>copy(detailText());
+$("toggleClose").onclick=async()=>{try{await updateDoc(doc(db,"stores",storeId,"meta","current"),{accepting:!accepting,updatedAt:serverTimestamp()});toast(accepting?"已結單":"已重新開放收單")}catch(e){$("hostStatus").textContent="操作失敗："+e.message}};
+$("newRound").onclick=async()=>{if(!confirm("已複製明細後，確定清空本團並開啟下一團？此操作不會刪除歷史訂單資料。"))return;copy(detailText());try{await runTransaction(db,async tx=>{const ref=doc(db,"stores",storeId,"meta","current"),s=await tx.get(ref);tx.set(ref,{round:(s.data()?.round||1)+1,accepting:true,updatedAt:serverTimestamp()})});$("hostStatus").textContent="已開啟新團次，舊團訂單保留作為歷史資料。"}catch(e){$("hostStatus").textContent=e.message}};
+async function boot(){
+ renderHome();
+ if(!storeId||!role||!STORES[storeId]||!["customer","host"].includes(role)){show("homeView");return}
+ activeStore=STORES[storeId];$("roleBadge").textContent=role==="host"?"團購管理端":"顧客點餐";
+ if(role==="customer"){try{await startCustomer()}catch(e){show("customerView");$("customerStatus").textContent="Firebase 連線失敗："+e.message}}
+ else await startHost();
+}
+boot();
+</script>
+</body></html>
