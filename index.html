@@ -123,17 +123,11 @@ function customer() {
 }
 
 async function host() {
-  const S = STORES[sid], MAP = Object.fromEntries(itemsOf(sid).map(i => [i.id, i])), kk = `key_${sid}`;
-  const key = new URLSearchParams(location.hash.slice(1)).get('key') || load(kk, '');
-  const askKey = () => { app.innerHTML = `<div class="card max-w-md mx-auto"><h1 class="text-2xl mb-3">${S.name}管理</h1><label for="key">管理密鑰</label><input id="key" type="password" class="field my-2"><button id="go" class="btn w-full">進入管理</button></div>`;
-    app.onclick = e => { if (e.target.id === 'go' && $('key').value.trim()) { location.hash = 'key=' + encodeURIComponent($('key').value.trim()); location.reload(); } }; };
-  if (!key) return askKey();
+  const S = STORES[sid], MAP = Object.fromEntries(itemsOf(sid).map(i => [i.id, i]));
   const metaRef = doc(db, 'stores', sid, 'meta', 'current');
   try {
-    await setDoc(doc(db, 'stores', sid, 'hosts', uid), { key });
-    save(kk, key);
     if (!(await getDoc(metaRef)).exists()) await setDoc(metaRef, { round: 1, open: true });
-  } catch (e) { askKey(); return fail(e); }
+  } catch (e) { app.textContent = '無法進入管理頁，請確認 Firestore 規則已更新並發布，再重新整理。'; return fail(e); }
   let meta, orders = [], ready = false, stop;
   app.innerHTML = `<h1 class="text-3xl font-black text-[#eeb04a]">${S.name}</h1><p id="state" class="my-2"></p><div class="grid grid-cols-2 md:grid-cols-3 gap-2 my-4">
   <button class="alt" id="cust">複製顧客連結</button><button class="alt" id="mgr">複製管理連結</button><button class="alt" id="toggle">停止收單</button><button class="alt" id="detail">複製團購明細</button><button class="btn col-span-2" id="next">複製明細並開新單</button></div><div id="board">讀取訂單中…</div>`;
@@ -175,7 +169,7 @@ async function host() {
   app.onclick = async e => {
     const id = e.target.id;
     if (id === 'cust') return copy(link(sid, 'customer'));
-    if (id === 'mgr') return copy(link(sid, 'host') + '#key=' + encodeURIComponent(key));
+    if (id === 'mgr') return copy(link(sid, 'host'));
     if (!['toggle', 'detail', 'next'].includes(id)) return;
     if (!meta || !ready) return toast('資料同步中，請稍候');
     try {
