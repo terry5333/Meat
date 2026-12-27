@@ -22,17 +22,17 @@ let initializeApp, getAuth, signInAnonymously, getFirestore, doc, collection, qu
 const cats = o => Object.entries(o).map(([name, s]) => ({ name, items: s.split(';').map(r => {
   const [n, p, note = ''] = r.split('|'); return { n, p, note }; }) }));
 const STORES = {
- qili: { name: '金山七里香家味碳烤', tag: '炭火現烤・18:00–22:30 售完為止', spice: ['正常','大辣','中辣','小辣','原味','辣另外'], cats: cats({
+ qili: { name: '金山七里香家味碳烤', tel: '02-2498-7645', tag: '炭火現烤・18:00–22:30 售完為止', spice: ['正常','大辣','中辣','小辣','原味','辣另外'], cats: cats({
   '碳烤類': '肉串|30;雞腸子|20;雞心|20;雞胗|20;百頁豆腐|20;米血|25;芋粿|20;雞皮|20;鑫鑫腸|15;鱈魚丸|20;小貢丸|20;花枝丸|35;雞腿|70;香菇|20;雞脖子|25;雞翅膀|30;雞屁股|25;基隆甜不辣|20;豆干|25;豆皮|25;沙茶|20|品名待確認;糯米腸|30;碳烤雞排|75;月亮蝦餅|45;麥克雞塊|25',
   '油炸類': '鹹酥雞|50/100;魷魚|50/100;地瓜薯條|30|梅粉/胡椒;甜不辣|30;銀絲卷|20',
   '蔬菜': '四季豆|30;青椒|30;花椰菜|30;杏包菇|30;玉米筍|30',
   '時價商品': '玉米|時' }) },
- diyi: { name: '金山第一家鹹酥雞', tag: '點餐後請於現場等候確認餐點', cats: cats({
+ diyi: { name: '金山第一家鹹酥雞', tel: '02-2498-6683', tag: '點餐後請於現場等候確認餐點', cats: cats({
   '炸物主食': '雞排|80;無骨鹽酥雞|60;魷魚|60;雞翅|25;雞皮|40;雞心|30;雞胗|20;雞屁股|20;雞脖子|25;香酥魚排|45;柳葉魚|50|四尾',
   '丸類與加工品': '甜不辣|35;花枝丸|35|價格反光請核對;百頁豆腐|20;米血|20;豆干|20;魚板|25;蔥肉串|35;香腸|35;糯米腸|30;鑫鑫腸|20;豆皮|25;貢丸|30;雞蛋豆腐|60;麥克雞塊|30|五個;黃金魚蛋|30;蝦捲|45|四個;起士棒|45|三個',
   '澱粉與點心': '地瓜薯條|35|價格反光請核對;馬鈴薯條|35|價格反光請核對;芋巧（鹹）|30;芋簽（甜）|20;銀絲卷|20;薯餅|20;月亮蝦餅|50;宜蘭蔥餅|50;玉米捲餅|50;蔥仔派|40;蘿蔔糕|30;鮮奶芋泥酥|30|七個;芋香薯球|30|八顆',
   '蔬菜': '四季豆|40;玉米筍|40;香菇|30;杏鮑菇|30' }) },
- qiji: { name: '台灣奇雞', tag: '雞排一律不切、不剪', cats: cats({
+ qiji: { name: '台灣奇雞', tel: '0903-300-625', tag: '雞排一律不切、不剪', cats: cats({
   '雞排與炸物': '雞排|85|不切不剪;沾醬雞排|90|不切不剪;鹹酥雞|60/100;魷魚|60/100;雞皮|40/55;雞屁股|30;雞心|25;雞胗|30;雞翅|25;雞脖子|20;柳葉魚|60|4條;麥克雞塊|40|5個',
   '丸類與加工品': '甜不辣|40/55;豆乾|20;雞蛋豆腐|65;百頁豆腐|40;花枝丸|30;貢丸|30;魚蛋丸|25;鑫鑫腸|25;魚板|30;米腸|30;米血|20;皮蛋|25;大熱狗|35;豆皮|30',
   '澱粉與點心': '薯條|40/55;地瓜|40/55;薯餅|40|5個;湯圓|40;銀絲捲|25;蘿蔔糕|25;芋粿巧|35;芋頭條|25;洋蔥圈|40|5個;起司條|40|2條',
@@ -59,8 +59,21 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const toast = m => { $('toast').textContent = m; $('toast').classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.add('hidden'), 4000); };
 const fail = e => { console.error(e); toast(({ 'permission-denied': '權限不足或已結單，請確認連結與安全規則', unavailable: '網路連線失敗，請稍後再試', 'auth/operation-not-allowed': '請在 Firebase 啟用「匿名」驗證', 'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase API Key 無效，請重新複製原始設定' })[e.code] || `Firebase 錯誤：${e.code || e.message}`); };
 async function copy(text) {
-  try { await navigator.clipboard.writeText(text); toast('已複製'); return true; }
-  catch { prompt('無法自動複製，請長按全選複製', text); return false; }
+  try { await navigator.clipboard.writeText(text); toast('已複製'); return true; } catch {}
+  const box = document.createElement('div');
+  box.className = 'fixed inset-0 z-40 bg-black/80 p-4 flex items-center';
+  box.innerHTML = '<div class="card w-full max-w-md mx-auto"><textarea class="field h-64" readonly></textarea><button class="btn w-full mt-2" data-a="copy">複製</button><button class="alt w-full mt-2" data-a="close">取消</button></div>';
+  document.body.append(box);
+  const t = box.querySelector('textarea'); t.value = text;
+  return new Promise(done => box.onclick = e => {
+    const a = e.target.dataset.a; if (!a) return;
+    if (a === 'copy') {
+      t.focus(); t.select(); t.setSelectionRange(0, text.length);
+      if (!document.execCommand('copy')) return toast('請長按文字框，全選後複製，再按取消');
+      toast('已複製');
+    }
+    box.remove(); done(a === 'copy');
+  });
 }
 const params = new URLSearchParams(location.search), sid = params.get('store'), role = params.get('role');
 const link = (s, r) => `${location.origin}${location.pathname}?store=${s}&role=${r}`;
@@ -76,61 +89,14 @@ function home() {
 function customer() {
   const S = STORES[sid], list = itemsOf(sid), ck = `cart_${sid}`;
   let cart = load(ck, {}), meta = null, sending = false;
-  app.innerHTML = `<h1 class="text-3xl font-black text-[#eeb04a]">${S.name}</h1><p id="state" class="my-2">確認收單狀態中…</p>
-  <div class="lg:grid lg:grid-cols-[1fr_20rem] gap-5 pb-24"><div>${[...new Set(list.map(i => i.cat))].map(c => `<h2 class="text-xl font-bold mt-5 mb-2">${c}</h2><div class="grid sm:grid-cols-2 gap-2">` +
-    list.map((i, x) => i.cat !== c ? '' : `<div class="card flex items-center gap-2"><div class="flex-1"><h3>${i.id}</h3><b class="text-xl text-[#eeb04a]">${i.price === null ? '時價' : '$' + i.price}</b> <small>${i.note}</small>
-    ${i.note === '梅粉/胡椒' ? `<select id="opt${x}" class="field !p-1 mt-1"><option>梅粉</option><option>胡椒</option><option>不加粉</option></select>` : ''}</div>
-    <button class="qty" data-x="${x}" data-d="-1" aria-label="減少${i.id}">−</button><span id="q${x}" class="w-6 text-center">0</span><button class="qty" data-x="${x}" data-d="1" aria-label="增加${i.id}">+</button></div>`).join('') + '</div>').join('')}</div>
-  <aside id="cart" class="card mt-6 self-start lg:sticky lg:top-3"><label for="name">姓名</label><input id="name" class="field mb-3" maxlength="20" value="${esc(load('name', ''))}">
-  <div id="lines" class="text-sm mb-3"></div>${S.spice ? `<label for="spice">辣度</label><select id="spice" class="field mb-2">${S.spice.map(v => `<option>${v}</option>`).join('')}</select>` : ''}
-  <label for="note">備註</label><input id="note" class="field mb-3" maxlength="100"><button id="send" class="btn w-full" disabled>送出訂單</button></aside></div>
-  <button id="jump" class="btn fixed bottom-3 inset-x-3 lg:hidden shadow-xl"></button>`;
-  const draw = () => {
-    let total = 0, count = 0, market = false, rows = '';
-    list.forEach((i, x) => { const q = cart[i.id] || 0; $(`q${x}`).textContent = q; if (!q) return; count += q;
-      if (i.price === null) market = true; else total += i.price * q;
-      rows += `<p class="flex justify-between"><span>${i.id} × ${q}</span><span>${i.price === null ? '時價' : '$' + i.price * q}</span></p>`; });
-    const sum = `預估 $${total}${market ? '（時價另計）' : ''}`;
-    $('lines').innerHTML = count ? rows + `<p class="text-xl font-bold text-[#eeb04a] mt-2">${sum}</p>` : '還沒選餐點';
-    $('jump').textContent = `看購物車：${count} 份，${sum}`;
-    $('send').disabled = sending || !count || !meta?.open;
-    return { total };
-  };
-  app.onclick = async e => {
-    const { x, d } = e.target.dataset;
-    if (x !== undefined) { const id = list[x].id; cart[id] = Math.min(99, Math.max(0, (cart[id] || 0) + +d)); save(ck, cart); draw(); }
-    if (e.target.id === 'jump') $('cart').scrollIntoView({ behavior: 'smooth' });
-    if (e.target.id !== 'send' || sending) return;
-    const customerName = $('name').value.trim();
-    if (!customerName) { $('name').focus(); return toast('請先填姓名'); }
-    if (!navigator.onLine) return toast('目前離線，請連上網路再送出');
-    const items = list.flatMap((i, k) => cart[i.id] ? [{ id: i.id, qty: cart[i.id], option: $(`opt${k}`)?.value || '' }] : []);
-    const note = [$('spice')?.value, $('note').value.trim()].filter(Boolean).join('；');
-    sending = true; const { total } = draw();
-    try {
-      await addDoc(collection(db, 'stores', sid, 'orders'), { customerName, items, total, note, uid, round: meta.round, status: 'new', createdAt: serverTimestamp() });
-      cart = {}; save(ck, cart); $('note').value = ''; toast('訂單已成功送出！');
-    } catch (err) { fail(err); }
-    sending = false; draw();
-  };
-  $('name').oninput = e => save('name', e.target.value);
-  onSnapshot(doc(db, 'stores', sid, 'meta', 'current'), s => {
-    meta = s.data() || null;
-    $('state').textContent = meta ? (meta.open ? `第 ${meta.round} 團收單中` : `第 ${meta.round} 團已結單`) : '團購主尚未開團';
-    draw();
-  }, fail);
-  draw();
-}
-
-async function host() {
-  const S = STORES[sid], MAP = Object.fromEntries(itemsOf(sid).map(i => [i.id, i]));
-  const metaRef = doc(db, 'stores', sid, 'meta', 'current');
-  try {
-    if (!(await getDoc(metaRef)).exists()) await setDoc(metaRef, { round: 1, open: true });
-  } catch (e) { app.textContent = '無法進入管理頁，請確認 Firestore 規則已更新並發布，再重新整理。'; return fail(e); }
-  let meta, orders = [], ready = false, stop;
-  app.innerHTML = `<h1 class="text-3xl font-black text-[#eeb04a]">${S.name}</h1><p id="state" class="my-2"></p><div class="grid grid-cols-2 md:grid-cols-3 gap-2 my-4">
-  <button class="alt" id="cust">複製顧客連結</button><button class="alt" id="mgr">複製管理連結</button><button class="alt" id="toggle">停止收單</button><button class="alt" id="detail">複製團購明細</button><button class="btn col-span-2" id="next">複製明細並開新單</button></div><div id="board">讀取訂單中…</div>`;
+  app.innerHTML = `<div class="max-w-2xl mx-auto pb-8"><a href="${location.pathname}" class="inline-block py-2 underline">‹ 回首頁</a>
+  <h1 class="text-2xl font-black text-[#eeb04a]">${S.name}</h1>
+  <p id="state" class="card my-3 text-center text-2xl font-bold">讀取中…</p>
+  <div id="whenOpen" class="hidden grid gap-2"><button class="btn text-lg" id="cust">複製點餐連結，傳給大家</button></div>
+  <div id="whenShut" class="hidden grid gap-2"><p>收單完成，請依序操作：</p>${S.tel ? `<a class="btn text-center text-lg" href="tel:${S.tel.replace(/-/g, '')}">① 打給店家 ${S.tel}</a>` : ''}<button class="alt text-lg" id="next">② 複製明細並開新單</button></div>
+  <button id="toggle" class="alt w-full mt-2">停止收單</button>
+  <div id="board" class="my-4">讀取訂單中…</div>
+  <button class="alt w-full mb-2" id="detail">複製團購明細</button><button class="underline w-full p-2 text-sm" id="mgr">複製管理頁連結（給團購主）</button></div>`;
   const summary = () => {
     const people = {}, goods = {}; let total = 0, count = 0, market = false;
     orders.forEach(o => {
@@ -153,13 +119,14 @@ async function host() {
   const text = () => { const s = summary(); return [`${S.name}　第 ${meta.round} 團`, ...s.people.flatMap(p => ['', `【${p.name}】小計 $${p.sum}`, ...p.lines]), '', '【品項合計】', ...s.goods.map(([k, q]) => `${k} × ${q}`), '', `共 ${s.count} 份，總金額 $${s.total}${s.market ? '（時價另計）' : ''}`].join('\n'); };
   const draw = () => {
     const s = summary();
-    $('board').innerHTML = `<p class="text-2xl font-bold text-[#eeb04a] mb-3">${s.count} 份，$${s.total}${s.market ? '＋時價' : ''}</p><div class="grid md:grid-cols-2 gap-3">
-    <section class="card"><h2 class="font-bold mb-2">品項合計</h2>${s.goods.map(([k, q]) => `<p>${esc(k)} × ${q}</p>`).join('') || '還沒有訂單，把顧客連結傳到群組吧'}</section>
-    ${s.people.map(p => `<section class="card"><h2 class="font-bold">${esc(p.name)}　$${p.sum}</h2>${p.groups.map((g, n) => `<div class="border-t border-[#6b4a2b] mt-2 pt-2">${p.lines.slice(g.start, g.end).map(l => `<p>${esc(l)}</p>`).join('')}<button class="alt mt-2 text-sm" data-del="${esc(g.id)}">刪除第 ${n + 1} 筆單</button></div>`).join('')}</section>`).join('')}</div>`;
+    $('board').innerHTML = `<div class="grid grid-cols-3 gap-2 text-center mb-4">${[['人', s.people.length], ['份', s.count], [s.market ? '元＋時價' : '元', s.total]].map(([u, v]) => `<div class="card !p-3"><b class="block text-3xl text-[#eeb04a]">${v}</b>${u}</div>`).join('')}</div>` + (!s.count && !s.people.length ? '<p class="card text-center">還沒有人點餐</p>' :
+    `<section class="card mb-4"><h2 class="text-xl font-bold mb-2">跟店家點這些</h2>${s.goods.map(([k, q]) => `<p class="flex justify-between border-b border-[#6b4a2b] py-2 text-lg"><span>${esc(k)}</span><b>× ${q}</b></p>`).join('')}</section>
+    <h2 class="text-xl font-bold mb-2">每個人要付</h2>${s.people.map(p => `<section class="card mb-2"><h3 class="flex justify-between text-xl font-bold"><span>${esc(p.name)}</span><span class="text-[#eeb04a]">$${p.sum}</span></h3>${p.groups.map(g => `<div class="border-t border-[#6b4a2b] mt-2 pt-2">${p.lines.slice(g.start, g.end).map(l => `<p>${esc(l)}</p>`).join('')}<button class="block ml-auto p-2 text-sm text-red-300 underline" data-del="${esc(g.id)}">刪除這筆</button></div>`).join('')}</section>`).join('')}`);
   };
   onSnapshot(metaRef, s => {
     const old = meta?.round; meta = s.data(); if (!meta) return;
-    $('state').textContent = `第 ${meta.round} 團：${meta.open ? '收單中' : '已結單'}`;
+    $('state').textContent = `第 ${meta.round} 團　${meta.open ? '🟢 收單中' : '🔴 已結單'}`;
+    $('whenOpen').classList.toggle('hidden', !meta.open); $('whenShut').classList.toggle('hidden', meta.open);
     $('toggle').textContent = meta.open ? '停止收單' : '重新開放收單';
     if (old === meta.round) return;
     stop?.(); ready = false; orders = [];
