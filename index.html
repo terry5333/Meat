@@ -36,12 +36,15 @@
         <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
                 <div class="flex items-center gap-2">
-                    <i class="ph-fill ph-fire text-amber-500 text-2xl"></i>
-                    <h1 class="text-xl sm:text-2xl font-black tracking-wider text-amber-400">金山七里香家味碳烤</h1>
+                    <i class="ph-fill ph-fire text-amber-400 text-2xl"></i>
+                    <h1 class="text-xl sm:text-2xl font-black tracking-wide">金山七里香家味碳烤</h1>
                 </div>
-                <div class="text-xs sm:text-sm text-stone-300 mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                <div class="text-xs sm:text-sm text-stone-300 mt-1 flex flex-wrap gap-x-4 gap-y-1 items-center">
                     <span class="flex items-center gap-1"><i class="ph ph-phone"></i> (02)2498-7645</span>
                     <span class="flex items-center gap-1"><i class="ph ph-clock"></i> 18:00~22:30 (售完為止)</span>
+                    <span id="cloud-status" class="flex items-center gap-1 text-[11px] bg-stone-800/80 px-2 py-0.5 rounded-full text-amber-300 border border-stone-700">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> 雲端連線中...
+                    </span>
                 </div>
             </div>
             <!-- 團購統計快速檢視按鈕 (手機版顯示) -->
@@ -217,7 +220,23 @@
         </div>
     </div>
 
-    <script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 0. 雲端同步資料庫初始化
+        // ==========================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const ordersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'jinshan_bbq_orders');
+        let currentUser = null;
+        let unsubscribeOrders = null;
+
         // ==========================================
         // 1. 完整菜單資料庫 (完全依照圖片內容建置)
         // ==========================================
@@ -289,157 +308,67 @@
         // ==========================================
         let currentCart = {}; // 格式: { itemId: { item, qty } }
         let selectedSpice = '正常';
-        let groupOrders = []; // 儲存在 localStorage 的所有團購訂單
+        let groupOrders = []; // 即時同步自雲端的所有團購訂單
 
         // ==========================================
         // 3. 初始化與渲染畫面
         // ==========================================
         window.onload = function() {
-            loadOrdersFromStorage();
             renderMenu();
             updateCartUI();
             updateSummaryUI();
+            initCloudSync();
         };
 
-        // 渲染菜單項目
-        function renderMenu() {
-            const container = document.getElementById('menu-container');
-            container.innerHTML = MENU_DATA.map(cat => `
-                <section id="${cat.id}" class="scroll-mt-32">
-                    <div class="flex items-center gap-2 mb-3 pb-1 border-b-2 border-stone-800">
-                        <span class="text-xl">${cat.icon}</span>
-                        <h2 class="text-lg font-black text-stone-800 tracking-wide">${cat.category}</h2>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        ${cat.items.map(item => `
-                            <div class="bg-white rounded-xl p-3.5 border border-stone-200 shadow-xs hover:border-amber-400 transition flex items-center justify-between">
-                                <div>
-                                    <div class="font-bold text-stone-800 text-base">${item.name}</div>
-                                    <div class="text-sm font-black ${item.isMarketPrice ? 'text-amber-600' : 'text-stone-600'} mt-0.5">
-                                        ${item.isMarketPrice ? '時價' : '$' + item.price}
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-2 bg-stone-100 rounded-xl p-1">
-                                    <button onclick="changeItemQty('${item.id}', -1)" class="w-8 h-8 rounded-lg bg-white text-stone-700 font-bold shadow-xs hover:bg-stone-200 active:scale-95 transition flex items-center justify-center">
-                                        <i class="ph-bold ph-minus"></i>
-                                    </button>
-                                    <span id="qty-${item.id}" class="w-6 text-center font-black text-sm text-stone-800">0</span>
-                                    <button onclick="changeItemQty('${item.id}', 1)" class="w-8 h-8 rounded-lg bg-amber-600 text-white font-bold shadow-xs hover:bg-amber-700 active:scale-95 transition flex items-center justify-center">
-                                        <i class="ph-bold ph-plus"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        `).join('')}
-                    </div>
-                </section>
-            `).join('');
-        }
-
-        // 查找品項物件
-        function findMenuItem(itemId) {
-            for (const cat of MENU_DATA) {
-                const found = cat.items.find(i => i.id === itemId);
-                if (found) return found;
-            }
-            return null;
-        }
-
-        // 增減購物車品項數量
-        function changeItemQty(itemId, delta) {
-            const item = findMenuItem(itemId);
-            if (!item) return;
-
-            if (!currentCart[itemId]) {
-                currentCart[itemId] = { item: item, qty: 0 };
-            }
-
-            currentCart[itemId].qty += delta;
-
-            if (currentCart[itemId].qty <= 0) {
-                delete currentCart[itemId];
-            }
-
-            // 更新菜單卡片上的數字
-            const qtyEl = document.getElementById(`qty-${itemId}`);
-            if (qtyEl) {
-                qtyEl.textContent = currentCart[itemId] ? currentCart[itemId].qty : 0;
-            }
-
-            updateCartUI();
-        }
-
-        // 選擇辣度
-        function selectSpice(spice) {
-            selectedSpice = spice;
-            const buttons = document.querySelectorAll('.spice-btn');
-            buttons.forEach(btn => {
-                if (btn.textContent === spice) {
-                    btn.className = 'spice-btn py-1.5 px-2 rounded-lg text-xs font-bold border-2 border-amber-500 bg-amber-50 text-amber-800 transition';
+        // 啟動雲端驗證與即時監聽
+        async function initCloudSync() {
+            const statusEl = document.getElementById('cloud-status');
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
                 } else {
-                    btn.className = 'spice-btn py-1.5 px-2 rounded-lg text-xs font-medium border border-stone-200 text-stone-600 hover:bg-amber-50 transition';
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
                 }
-            });
-        }
 
-        // 更新右側個人購物車 UI
-        function updateCartUI() {
-            const listEl = document.getElementById('cart-items-list');
-            const totalPriceEl = document.getElementById('cart-total-price');
-            const marketHintEl = document.getElementById('market-price-hint');
-            const mobileTotalEl = document.getElementById('mobile-total-price');
-            const mobileCountEl = document.getElementById('mobile-item-count');
+                if (!currentUser) return;
 
-            const entries = Object.values(currentCart);
+                // 即時監聽所有團購訂單
+                unsubscribeOrders = onSnapshot(
+                    ordersColRef,
+                    (snapshot) => {
+                        const list = [];
+                        snapshot.forEach((docSnap) => {
+                            list.push({
+                                orderId: docSnap.id,
+                                ...docSnap.data()
+                            });
+                        });
+                        // 依送出時間在前端排序 (舊到新)
+                        list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                        groupOrders = list;
+                        updateSummaryUI();
 
-            if (entries.length === 0) {
-                listEl.innerHTML = `
-                    <div class="text-center py-8 text-stone-400 text-sm">
-                        <i class="ph ph-basket text-3xl mb-1 block"></i>
-                        尚未選擇任何餐點
-                    </div>`;
-                totalPriceEl.textContent = '$0';
-                mobileTotalEl.textContent = '$0';
-                mobileCountEl.textContent = '0';
-                marketHintEl.classList.add('hidden');
-                return;
-            }
-
-            let total = 0;
-            let totalCount = 0;
-            let hasMarketPrice = false;
-
-            listEl.innerHTML = entries.map(({ item, qty }) => {
-                totalCount += qty;
-                if (item.isMarketPrice) {
-                    hasMarketPrice = true;
-                } else {
-                    total += item.price * qty;
+                        if (statusEl) {
+                            statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 雲端即時同步中`;
+                            statusEl.className = "flex items-center gap-1 text-[11px] bg-emerald-950/60 px-2 py-0.5 rounded-full text-emerald-300 border border-emerald-700/60";
+                        }
+                    },
+                    (error) => {
+                        console.error('即時監聽錯誤:', error);
+                        if (statusEl) {
+                            statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> 同步連線異常`;
+                            statusEl.className = "flex items-center gap-1 text-[11px] bg-red-950/60 px-2 py-0.5 rounded-full text-red-300 border border-red-700/60";
+                        }
+                        showToast('雲端同步連線失敗，請稍後再試', 'error');
+                    }
+                );
+            } catch (err) {
+                console.error('雲端驗證失敗:', err);
+                if (statusEl) {
+                    statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> 連線失敗`;
                 }
-                const subTotalText = item.isMarketPrice ? '時價' : `$${item.price * qty}`;
-                return `
-                    <div class="py-2.5 flex items-center justify-between text-sm">
-                        <div>
-                            <span class="font-bold text-stone-800">${item.name}</span>
-                            <span class="text-xs text-stone-500 block">${item.isMarketPrice ? '時價' : '$' + item.price} x ${qty}</span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="font-bold text-stone-700">${subTotalText}</span>
-                            <button onclick="changeItemQty('${item.id}', -1)" class="text-stone-400 hover:text-red-500 p-1">
-                                <i class="ph-bold ph-minus-circle"></i>
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            totalPriceEl.textContent = `$${total}`;
-            mobileTotalEl.textContent = hasMarketPrice ? `$${total} + 時價` : `$${total}`;
-            mobileCountEl.textContent = totalCount;
-
-            if (hasMarketPrice) {
-                marketHintEl.classList.remove('hidden');
-            } else {
-                marketHintEl.classList.add('hidden');
             }
         }
 
@@ -458,7 +387,7 @@
         // ==========================================
         // 4. 提交訂單與團購總表邏輯
         // ==========================================
-        function submitOrder() {
+        async function submitOrder() {
             const nameInput = document.getElementById('customer-name');
             const customerName = nameInput.value.trim();
             const entries = Object.values(currentCart);
@@ -471,6 +400,11 @@
 
             if (entries.length === 0) {
                 showToast('您還沒有選擇任何餐點喔！', 'error');
+                return;
+            }
+
+            if (!currentUser) {
+                showToast('雲端尚未連線完成，請稍候再送出！', 'error');
                 return;
             }
 
@@ -492,76 +426,198 @@
             });
 
             const newOrder = {
-                orderId: Date.now().toString(),
                 customerName: customerName,
                 items: itemsList,
                 spice: selectedSpice,
                 note: document.getElementById('order-note').value.trim(),
                 totalPrice: total,
                 hasMarketPrice: hasMarketPrice,
-                timestamp: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
+                timestamp: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }),
+                createdAt: Date.now()
             };
 
-            groupOrders.push(newOrder);
-            saveOrdersToStorage();
-            updateSummaryUI();
-            
-            // 重置表單但保留名字方便連續幫別人點或修改
-            clearCurrentCart();
-            nameInput.value = '';
-
-            showToast(`已成功將「${customerName}」的餐點加入團購單！`, 'success');
-            
-            // 自動切換至團購總表檢視
-            switchTab('summary');
+            try {
+                await addDoc(ordersColRef, newOrder);
+                // 重置表單但保留頁面操作流暢
+                clearCurrentCart();
+                nameInput.value = '';
+                showToast(`已成功將「${customerName}」的餐點同步至團購單！`, 'success');
+                // 自動切換至團購總表檢視
+                switchTab('summary');
+            } catch (e) {
+                console.error('送出訂單失敗:', e);
+                showToast('送出失敗，請檢查網路後重試', 'error');
+            }
         }
 
         // 刪除單筆個人訂單
-        function deleteSingleOrder(orderId) {
-            groupOrders = groupOrders.filter(o => o.orderId !== orderId);
-            saveOrdersToStorage();
-            updateSummaryUI();
-            showToast('已刪除該筆訂單', 'success');
+        async function deleteSingleOrder(orderId) {
+            if (!currentUser) {
+                showToast('雲端尚未連線完成', 'error');
+                return;
+            }
+            try {
+                await deleteDoc(doc(ordersColRef, orderId));
+                showToast('已刪除該筆訂單', 'success');
+            } catch (e) {
+                console.error('刪除失敗:', e);
+                showToast('刪除失敗，請稍後再試', 'error');
+            }
         }
 
-        // 更新團購統計總表 UI
+        // ==========================================
+        // 5. 菜單與介面渲染函式 (補齊完整邏輯)
+        // ==========================================
+        function renderMenu() {
+            const container = document.getElementById('menu-container');
+            if (!container) return;
+
+            container.innerHTML = MENU_DATA.map(cat => `
+                <section id="${cat.id}" class="scroll-mt-32">
+                    <h2 class="text-lg font-black text-stone-800 mb-3 flex items-center gap-2 border-l-4 border-amber-500 pl-3">
+                        <span>${cat.icon}</span>
+                        <span>${cat.category}</span>
+                    </h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        ${cat.items.map(item => `
+                            <div class="bg-white rounded-xl p-3.5 border border-stone-200 shadow-xs flex items-center justify-between gap-2 hover:border-amber-300 transition">
+                                <div>
+                                    <div class="font-bold text-stone-800 text-sm">${item.name}</div>
+                                    <div class="text-xs font-bold ${item.isMarketPrice ? 'text-amber-600' : 'text-stone-500'} mt-0.5">
+                                        ${item.isMarketPrice ? '時價' : '$' + item.price}
+                                        ${item.note ? `<span class="text-[11px] font-normal text-stone-400 ml-1">(${item.note})</span>` : ''}
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 bg-stone-50 rounded-lg p-1 border border-stone-200">
+                                    <button type="button" onclick="changeItemQty('${item.id}', -1)" class="w-7 h-7 rounded-md bg-white text-stone-600 font-bold shadow-xs hover:bg-stone-100 active:scale-95 flex items-center justify-center border border-stone-200">-</button>
+                                    <span id="qty-${item.id}" class="w-5 text-center text-sm font-bold text-stone-800">0</span>
+                                    <button type="button" onclick="changeItemQty('${item.id}', 1)" class="w-7 h-7 rounded-md bg-amber-500 text-white font-bold shadow-xs hover:bg-amber-600 active:scale-95 flex items-center justify-center">+</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </section>
+            `).join('');
+        }
+
+        function findItemById(itemId) {
+            for (const cat of MENU_DATA) {
+                const found = cat.items.find(i => i.id === itemId);
+                if (found) return found;
+            }
+            return null;
+        }
+
+        function changeItemQty(itemId, delta) {
+            const item = findItemById(itemId);
+            if (!item) return;
+
+            const currentQty = currentCart[itemId] ? currentCart[itemId].qty : 0;
+            const newQty = Math.max(0, currentQty + delta);
+
+            if (newQty === 0) {
+                delete currentCart[itemId];
+            } else {
+                currentCart[itemId] = { item, qty: newQty };
+            }
+
+            const qtyEl = document.getElementById(`qty-${itemId}`);
+            if (qtyEl) qtyEl.textContent = newQty;
+
+            updateCartUI();
+        }
+
+        function selectSpice(spice) {
+            selectedSpice = spice;
+            const buttons = document.querySelectorAll('.spice-btn');
+            buttons.forEach(btn => {
+                if (btn.textContent.trim() === spice) {
+                    btn.className = 'spice-btn py-1.5 px-2 rounded-lg text-xs font-bold border-2 border-amber-500 bg-amber-50 text-amber-800 transition';
+                } else {
+                    btn.className = 'spice-btn py-1.5 px-2 rounded-lg text-xs font-medium border border-stone-200 text-stone-600 hover:bg-amber-50 transition';
+                }
+            });
+        }
+
+        function updateCartUI() {
+            const listEl = document.getElementById('cart-items-list');
+            const totalEl = document.getElementById('cart-total-price');
+            const marketHintEl = document.getElementById('market-price-hint');
+            const mobileTotalEl = document.getElementById('mobile-total-price');
+            const mobileCountEl = document.getElementById('mobile-item-count');
+
+            const entries = Object.values(currentCart);
+            let totalPrice = 0;
+            let totalCount = 0;
+            let hasMarketPrice = false;
+
+            if (entries.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-8 text-stone-400 text-sm">
+                        <i class="ph ph-basket text-3xl mb-1 block"></i>
+                        尚未選擇任何餐點
+                    </div>`;
+            } else {
+                listEl.innerHTML = entries.map(({ item, qty }) => {
+                    totalCount += qty;
+                    if (item.isMarketPrice) {
+                        hasMarketPrice = true;
+                    } else {
+                        totalPrice += item.price * qty;
+                    }
+                    return `
+                        <div class="py-2.5 flex items-center justify-between gap-2 text-sm">
+                            <div>
+                                <div class="font-bold text-stone-800">${item.name}</div>
+                                <div class="text-xs text-stone-500">${item.isMarketPrice ? '時價' : '$' + item.price} × ${qty}</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-amber-700">${item.isMarketPrice ? '時價' : '$' + (item.price * qty)}</span>
+                                <button type="button" onclick="changeItemQty('${item.id}', -${qty})" class="text-stone-300 hover:text-red-500 transition">
+                                    <i class="ph-fill ph-x-circle text-base"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            totalEl.textContent = `$${totalPrice}`;
+            mobileTotalEl.textContent = `$${totalPrice}${hasMarketPrice ? ' +' : ''}`;
+            mobileCountEl.textContent = totalCount;
+
+            if (hasMarketPrice) {
+                marketHintEl.classList.remove('hidden');
+            } else {
+                marketHintEl.classList.add('hidden');
+            }
+        }
+
         function updateSummaryUI() {
-            const badgeEl = document.getElementById('total-orders-badge');
-            const peopleCountEl = document.getElementById('summary-people-count');
+            const badge = document.getElementById('total-orders-badge');
+            const peopleCount = document.getElementById('summary-people-count');
             const grandTotalEl = document.getElementById('summary-grand-total');
             const marketNoteEl = document.getElementById('summary-market-note');
             const aggContainer = document.getElementById('aggregated-items-container');
             const indContainer = document.getElementById('individual-orders-container');
 
-            badgeEl.textContent = groupOrders.length;
-            peopleCountEl.textContent = groupOrders.length;
-
-            if (groupOrders.length === 0) {
-                grandTotalEl.textContent = '$0';
-                marketNoteEl.classList.add('hidden');
-                aggContainer.innerHTML = '<p class="text-stone-400 text-center py-6">尚無團購資料</p>';
-                indContainer.innerHTML = '<p class="text-stone-400 text-center py-6">尚無團購資料</p>';
-                return;
-            }
+            badge.textContent = groupOrders.length;
+            peopleCount.textContent = groupOrders.length;
 
             let grandTotal = 0;
             let anyMarketPrice = false;
-            const itemMap = {}; // 彙總相同品項
+            const aggMap = {}; // key: "品名|辣度"
 
             groupOrders.forEach(order => {
-                grandTotal += order.totalPrice;
+                grandTotal += order.totalPrice || 0;
                 if (order.hasMarketPrice) anyMarketPrice = true;
 
-                order.items.forEach(item => {
-                    if (!itemMap[item.name]) {
-                        itemMap[item.name] = {
-                            name: item.name,
-                            qty: 0,
-                            price: item.price,
-                            isMarketPrice: item.isMarketPrice
-                        };
+                (order.items || []).forEach(item => {
+                    const key = `${item.name}__${order.spice || '正常'}`;
+                    if (!aggMap[key]) {
+                        aggMap[key] = { name: item.name, spice: order.spice || '正常', qty: 0, isMarketPrice: !!item.isMarketPrice };
                     }
-                    itemMap[item.name].qty += item.qty;
+                    aggMap[key].qty += item.qty;
                 });
             });
 
@@ -572,120 +628,49 @@
                 marketNoteEl.classList.add('hidden');
             }
 
-            // 渲染左側：品項彙總
-            aggContainer.innerHTML = Object.values(itemMap).map(item => `
-                <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-stone-50 border border-stone-100">
-                    <span class="font-bold text-stone-800">${item.name}</span>
-                    <div class="flex items-center gap-3">
-                        <span class="text-xs text-stone-500">${item.isMarketPrice ? '時價' : '$' + (item.price * item.qty)}</span>
-                        <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-black text-xs">x ${item.qty}</span>
-                    </div>
-                </div>
-            `).join('');
-
-            // 渲染右側：個人明細
-            indContainer.innerHTML = groupOrders.map(order => `
-                <div class="p-3.5 rounded-xl border border-stone-200 bg-stone-50/70">
-                    <div class="flex items-center justify-between border-b border-stone-200 pb-2 mb-2">
-                        <div class="flex items-center gap-2">
-                            <span class="font-black text-stone-800 text-base">${order.customerName}</span>
-                            <span class="text-xs px-2 py-0.5 rounded bg-amber-200/70 text-amber-900 font-bold">${order.spice}</span>
-                            <span class="text-[11px] text-stone-400">${order.timestamp}</span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="font-black text-amber-600">$${order.totalPrice}${order.hasMarketPrice ? '+時價' : ''}</span>
-                            <button onclick="deleteSingleOrder('${order.orderId}')" class="text-stone-400 hover:text-red-500 p-1" title="刪除此筆訂單">
-                                <i class="ph ph-trash"></i>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="text-xs text-stone-700 leading-relaxed">
-                        ${order.items.map(i => `${i.name} x${i.qty}`).join('、')}
-                    </div>
-                    ${order.note ? `<div class="mt-1.5 text-xs text-amber-700 bg-amber-50 px-2 py-1 rounded">備註：${order.note}</div>` : ''}
-                </div>
-            `).join('');
-        }
-
-        // ==========================================
-        // 5. 一鍵複製文字功能 (向店家點餐 / 群組收錢)
-        // ==========================================
-        function copyOrderText(type) {
             if (groupOrders.length === 0) {
-                showToast('目前沒有任何訂單可以複製喔！', 'error');
+                aggContainer.innerHTML = '<p class="text-stone-400 text-center py-6">尚無團購資料</p>';
+                indContainer.innerHTML = '<p class="text-stone-400 text-center py-6">尚無團購資料</p>';
                 return;
             }
 
-            let text = '';
-            let grandTotal = 0;
-            let anyMarketPrice = false;
+            // 渲染品項彙總
+            const aggList = Object.values(aggMap).sort((a, b) => a.name.localeCompare(b.name, 'zh-TW'));
+            aggContainer.innerHTML = aggList.map(entry => `
+                <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-stone-50 border border-stone-100">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-stone-800">${entry.name}</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">${entry.spice}</span>
+                        ${entry.isMarketPrice ? '<span class="text-[10px] text-amber-600 font-bold">(時價)</span>' : ''}
+                    </div>
+                    <span class="font-black text-amber-700 text-base">× ${entry.qty}</span>
+                </div>
+            `).join('');
 
-            if (type === 'itemized') {
-                // 彙總向老闆點餐的格式 (依辣度分組或總表)
-                text += `【金山七里香家味碳烤 - 團購訂單】\n`;
-                text += `電話：(02)2498-7645\n`;
-                text += `------------------------\n`;
-                
-                // 依辣度分類統計，方便老闆烤
-                const spiceGroups = {};
-                groupOrders.forEach(o => {
-                    grandTotal += o.totalPrice;
-                    if (o.hasMarketPrice) anyMarketPrice = true;
-                    if (!spiceGroups[o.spice]) spiceGroups[o.spice] = {};
-                    
-                    o.items.forEach(item => {
-                        if (!spiceGroups[o.spice][item.name]) spiceGroups[o.spice][item.name] = 0;
-                        spiceGroups[o.spice][item.name] += item.qty;
-                    });
-                });
-
-                for (const [spice, items] of Object.entries(spiceGroups)) {
-                    text += `★【${spice}】\n`;
-                    for (const [name, qty] of Object.entries(items)) {
-                        text += `  • ${name} x ${qty}\n`;
-                    }
-                }
-
-                // 列出有特殊備註的人
-                const notes = groupOrders.filter(o => o.note).map(o => `${o.customerName}: ${o.note}`);
-                if (notes.length > 0) {
-                    text += `------------------------\n`;
-                    text += `特殊備註：\n${notes.join('\n')}\n`;
-                }
-
-                text += `------------------------\n`;
-                text += `總計金額：$${grandTotal}${anyMarketPrice ? ' (另有時價品項)' : ''}`;
-
-            } else {
-                // 個人明細格式 (方便貼在 Line 群組核對與收款)
-                text += `【金山七里香家味碳烤 - 每人明細】\n`;
-                groupOrders.forEach(o => {
-                    grandTotal += o.totalPrice;
-                    if (o.hasMarketPrice) anyMarketPrice = true;
-                    const itemsStr = o.items.map(i => `${i.name}x${i.qty}`).join(', ');
-                    text += `👤 ${o.customerName} ($${o.totalPrice}${o.hasMarketPrice ? '+時價' : ''}) [${o.spice}]：${itemsStr}${o.note ? ` (${o.note})` : ''}\n`;
-                });
-                text += `------------------------\n`;
-                text += `共 ${groupOrders.length} 人，總金額：$${grandTotal}${anyMarketPrice ? ' + 時價' : ''}`;
-            }
-
-            // 使用兼容性最佳的剪貼簿複製方式
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-                showToast('已複製到剪貼簿，可直接貼上 Line 傳送！', 'success');
-            } catch (err) {
-                showToast('複製失敗，請手動選取複製', 'error');
-            }
-            document.body.removeChild(textarea);
+            // 渲染個人明細
+            indContainer.innerHTML = groupOrders.map(order => `
+                <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200">
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                        <div>
+                            <span class="font-black text-stone-800 text-base">${order.customerName}</span>
+                            <span class="text-xs text-stone-400 ml-1.5">${order.timestamp || ''}</span>
+                            <span class="ml-1.5 text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">${order.spice || '正常'}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-black text-amber-600">$${order.totalPrice}${order.hasMarketPrice ? '+' : ''}</span>
+                            <button type="button" onclick="deleteSingleOrder('${order.orderId}')" class="text-stone-400 hover:text-red-500 transition" title="刪除此筆">
+                                <i class="ph ph-trash text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="text-xs text-stone-600 space-y-0.5">
+                        ${(order.items || []).map(i => `<div>• ${i.name} × ${i.qty} <span class="text-stone-400">(${i.isMarketPrice ? '時價' : '$' + (i.price * i.qty)})</span></div>`).join('')}
+                    </div>
+                    ${order.note ? `<div class="mt-2 text-xs text-amber-700 bg-amber-50 px-2 py-1 rounded border border-amber-100">備註：${order.note}</div>` : ''}
+                </div>
+            `).join('');
         }
 
-        // ==========================================
-        // 6. 輔助功能 (分頁切換、LocalStorage、提示框)
-        // ==========================================
         function switchTab(tab) {
             const viewMenu = document.getElementById('view-menu');
             const viewSummary = document.getElementById('view-summary');
@@ -705,34 +690,56 @@
                 btnSummary.className = 'px-3 py-1.5 rounded-lg text-sm font-bold bg-amber-600 text-white shadow transition flex items-center gap-1.5';
                 btnMenu.className = 'px-3 py-1.5 rounded-lg text-sm font-bold bg-stone-700 text-stone-200 hover:bg-stone-600 transition';
                 mobileBar.classList.add('hidden');
-                updateSummaryUI();
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function copyOrderText(mode) {
+            if (groupOrders.length === 0) {
+                showToast('目前沒有訂單可以複製喔！', 'error');
+                return;
+            }
+
+            let text = '';
+            if (mode === 'itemized') {
+                text = '【金山七里香家味碳烤 - 店家叫餐清單】\n';
+                const aggMap = {};
+                groupOrders.forEach(order => {
+                    (order.items || []).forEach(item => {
+                        const key = `${item.name} (${order.spice || '正常'})`;
+                        aggMap[key] = (aggMap[key] || 0) + item.qty;
+                    });
+                });
+                Object.entries(aggMap).forEach(([k, v]) => {
+                    text += `• ${k} x ${v}\n`;
+                });
+                const notes = groupOrders.filter(o => o.note).map(o => `${o.customerName}: ${o.note}`);
+                if (notes.length > 0) {
+                    text += '\n備註事項：\n' + notes.map(n => `- ${n}`).join('\n');
+                }
+            } else {
+                text = '【金山七里香家味碳烤 - 每人點餐明細】\n';
+                let grandTotal = 0;
+                groupOrders.forEach(order => {
+                    grandTotal += order.totalPrice || 0;
+                    const itemsStr = (order.items || []).map(i => `${i.name}x${i.qty}`).join(', ');
+                    text += `\n${order.customerName} [${order.spice || '正常'}]：$${order.totalPrice}${order.hasMarketPrice ? '+時價' : ''}\n  ${itemsStr}`;
+                    if (order.note) text += `\n  (備註: ${order.note})`;
+                });
+                text += `\n\n總計：${groupOrders.length} 人，共 $${grandTotal}`;
+            }
+
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('已複製到剪貼簿！可以直接貼到 LINE 了', 'success');
+            }).catch(() => {
+                showToast('複製失敗，請手動選取複製', 'error');
+            });
         }
 
         function scrollToCart() {
             const nameInput = document.getElementById('customer-name');
             nameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
             setTimeout(() => nameInput.focus(), 400);
-        }
-
-        function saveOrdersToStorage() {
-            try {
-                localStorage.setItem('jinshan_bbq_orders', JSON.stringify(groupOrders));
-            } catch (e) {
-                console.error('儲存失敗', e);
-            }
-        }
-
-        function loadOrdersFromStorage() {
-            try {
-                const saved = localStorage.getItem('jinshan_bbq_orders');
-                if (saved) {
-                    groupOrders = JSON.parse(saved);
-                }
-            } catch (e) {
-                groupOrders = [];
-            }
         }
 
         let toastTimer;
@@ -766,13 +773,34 @@
             document.getElementById('confirm-modal').classList.remove('flex');
         }
 
-        function executeClearAllOrders() {
-            groupOrders = [];
-            saveOrdersToStorage();
-            updateSummaryUI();
-            closeConfirmModal();
-            showToast('已清空所有團購紀錄', 'success');
+        async function executeClearAllOrders() {
+            if (!currentUser) {
+                showToast('雲端尚未連線完成', 'error');
+                return;
+            }
+            try {
+                const deleteTasks = groupOrders.map(order => deleteDoc(doc(ordersColRef, order.orderId)));
+                await Promise.all(deleteTasks);
+                closeConfirmModal();
+                showToast('已清空雲端所有團購紀錄', 'success');
+            } catch (e) {
+                console.error('清空失敗:', e);
+                showToast('清空失敗，請稍後再試', 'error');
+            }
         }
+
+        // 將 HTML onclick 事件需要用到的函式掛載到 window (因為 script 為 module 模式)
+        window.changeItemQty = changeItemQty;
+        window.selectSpice = selectSpice;
+        window.clearCurrentCart = clearCurrentCart;
+        window.submitOrder = submitOrder;
+        window.deleteSingleOrder = deleteSingleOrder;
+        window.copyOrderText = copyOrderText;
+        window.switchTab = switchTab;
+        window.scrollToCart = scrollToCart;
+        window.confirmClearAllOrders = confirmClearAllOrders;
+        window.closeConfirmModal = closeConfirmModal;
+        window.executeClearAllOrders = executeClearAllOrders;
     </script>
 </body>
 </html>
