@@ -16,7 +16,7 @@ h1,h2,h3{font-family:'Noto Serif TC',serif}
 <script>setTimeout(() => { if (!window.appRan) document.getElementById('app').textContent = '程式沒有執行。請勿用檔案預覽開啟，請上傳到網站後用 Chrome 或 Safari 開啟網址。'; }, 6000);</script>
 <script type="module">
 window.appRan = true;
-let initializeApp, getAuth, signInAnonymously, getFirestore, doc, collection, query, where, onSnapshot, addDoc, setDoc, updateDoc, getDoc, serverTimestamp, stage;
+let initializeApp, getAuth, signInAnonymously, getFirestore, doc, collection, query, where, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, serverTimestamp, stage;
 
 // 格式：品名|價格|備註。「60/100」=小/大份，「時」=時價。改價只需改這裡
 const cats = o => Object.entries(o).map(([name, s]) => ({ name, items: s.split(';').map(r => {
@@ -134,7 +134,8 @@ async function host() {
   const summary = () => {
     const people = {}, goods = {}; let total = 0, count = 0, market = false;
     orders.forEach(o => {
-      const p = people[o.uid + o.customerName] ||= { name: o.customerName, lines: [], sum: 0 };
+      const p = people[o.uid + o.customerName] ||= { name: o.customerName, lines: [], sum: 0, groups: [] };
+      const start = p.lines.length;
       (Array.isArray(o.items) ? o.items : []).forEach(it => {
         const m = MAP[it?.id], q = Math.floor(+it?.qty);
         if (!m || !(q > 0 && q < 100)) return p.lines.push('⚠ 異常品項，請向顧客確認');
@@ -145,6 +146,7 @@ async function host() {
         p.lines.push(`${label} × ${q}　${sub === null ? '時價' : '$' + sub}`);
       });
       if (o.note) p.lines.push(`備註：${o.note}`);
+      p.groups.push({ id: o.id, start, end: p.lines.length });
     });
     return { people: Object.values(people), goods: Object.entries(goods), total, count, market };
   };
@@ -153,7 +155,7 @@ async function host() {
     const s = summary();
     $('board').innerHTML = `<p class="text-2xl font-bold text-[#eeb04a] mb-3">${s.count} 份，$${s.total}${s.market ? '＋時價' : ''}</p><div class="grid md:grid-cols-2 gap-3">
     <section class="card"><h2 class="font-bold mb-2">品項合計</h2>${s.goods.map(([k, q]) => `<p>${esc(k)} × ${q}</p>`).join('') || '還沒有訂單，把顧客連結傳到群組吧'}</section>
-    ${s.people.map(p => `<section class="card"><h2 class="font-bold">${esc(p.name)}　$${p.sum}</h2>${p.lines.map(l => `<p>${esc(l)}</p>`).join('')}</section>`).join('')}</div>`;
+    ${s.people.map(p => `<section class="card"><h2 class="font-bold">${esc(p.name)}　$${p.sum}</h2>${p.groups.map((g, n) => `<div class="border-t border-[#6b4a2b] mt-2 pt-2">${p.lines.slice(g.start, g.end).map(l => `<p>${esc(l)}</p>`).join('')}<button class="alt mt-2 text-sm" data-del="${esc(g.id)}">刪除第 ${n + 1} 筆單</button></div>`).join('')}</section>`).join('')}</div>`;
   };
   onSnapshot(metaRef, s => {
     const old = meta?.round; meta = s.data(); if (!meta) return;
@@ -162,18 +164,23 @@ async function host() {
     if (old === meta.round) return;
     stop?.(); ready = false; orders = [];
     stop = onSnapshot(query(collection(db, 'stores', sid, 'orders'), where('round', '==', meta.round)), { includeMetadataChanges: true }, q => {
-      orders = q.docs.map(d => d.data()).sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+      orders = q.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
       ready = !q.metadata.fromCache; draw();
     }, fail);
   }, fail);
   app.onclick = async e => {
-    const id = e.target.id;
+    const id = e.target.id, del = e.target.dataset.del;
+    if (del) {
+      if (!confirm('確定刪除這筆訂單？刪除後無法復原')) return;
+      try { await deleteDoc(doc(db, 'stores', sid, 'orders', del)); toast('訂單已刪除'); } catch (err) { fail(err); }
+      return;
+    }
     if (id === 'cust') return copy(link(sid, 'customer'));
     if (id === 'mgr') return copy(link(sid, 'host'));
     if (!['toggle', 'detail', 'next'].includes(id)) return;
     if (!meta || !ready) return toast('資料同步中，請稍候');
     try {
-      if (id === 'toggle') await updateDoc(metaRef, { open: !meta.open });
+      if (id === 'toggle') { const closing = meta.open; await updateDoc(metaRef, { open: !closing }); if (closing) location.href = location.pathname; }
       else if (id === 'detail') await copy(text());
       else if (meta.open) { await updateDoc(metaRef, { open: false }); toast('已先結單。確認訂單到齊後，再按一次開新單'); }
       else { const round = meta.round; if (await copy(text()) && confirm('明細已複製，確定開新單？')) await updateDoc(metaRef, { round: round + 1, open: true }); }
@@ -187,7 +194,7 @@ else try {
   setTimeout(() => { if (app.textContent.startsWith('載入中')) app.textContent = `卡在：${stage}。請確認設定後重新整理。`; }, 12000);
   ({ initializeApp } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'));
   ({ getAuth, signInAnonymously } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'));
-  ({ getFirestore, doc, collection, query, where, onSnapshot, addDoc, setDoc, updateDoc, getDoc, serverTimestamp } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js'));
+  ({ getFirestore, doc, collection, query, where, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, serverTimestamp } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js'));
   stage = '匿名驗證（Authentication 是否啟用匿名？）';
   const fb = initializeApp(firebaseConfig); db = getFirestore(fb);
   uid = (await signInAnonymously(getAuth(fb))).user.uid;
