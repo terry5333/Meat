@@ -57,7 +57,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const toast = m => { $('toast').textContent = m; $('toast').classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.add('hidden'), 4000); };
-const fail = e => { console.error(e); toast(({ 'permission-denied': '權限不足或已結單，請確認連結與安全規則', unavailable: '網路連線失敗，請稍後再試', 'auth/operation-not-allowed': '請在 Firebase 啟用「匿名」驗證', 'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase API Key 無效，請重新複製原始設定' })[e.code] || `Firebase 錯誤：${e.code || e.message}`); };
+const fail = e => { console.error(e); toast(({ 'permission-denied': '權限不足或已結單，請確認連結與安全規則', unavailable: '網路連線失敗，請稍後再試', 'auth/operation-not-allowed': '請在 Firebase 啟用「匿名」驗證', 'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase API Key 無效，請重新複製原始設定' })[e.code] || `發生錯誤：${e.code || e.message}`); };
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('已複製'); return true; } catch {}
   const box = document.createElement('div');
@@ -87,8 +87,69 @@ function home() {
 }
 
 function customer() {
-  const S = STORES[sid], list = itemsOf(sid), ck = `cart_${sid}`;
+  const S = STORES[sid], list = itemsOf(sid), ck = `cart_${sid}`, cats = [...new Set(list.map(i => i.cat))];
   let cart = load(ck, {}), meta = null, sending = false;
+  app.innerHTML = `<a href="${location.pathname}" class="inline-block py-2 underline">‹ 回首頁</a><h1 class="text-3xl font-black text-[#eeb04a]">${S.name}</h1><p id="state" class="my-2">確認收單狀態中…</p>
+  <section id="start" class="card max-w-md mx-auto mt-6"><h2 class="text-2xl font-bold mb-3">先告訴我們你是誰</h2><label for="name">姓名</label><input id="name" class="field mb-3" maxlength="20" value="${esc(load('name', ''))}">
+  <label for="phone">電話（選填）</label><input id="phone" type="tel" class="field mb-3" maxlength="15" value="${esc(load('phone', ''))}"><button id="begin" class="btn w-full text-lg">開始點餐</button></section>
+  <div id="order" class="hidden"><nav class="sticky top-0 z-10 bg-[#21140d] py-2"><div class="flex justify-between items-center mb-2"><b id="who"></b><button id="edit" class="underline p-2">改姓名</button></div><div class="flex gap-2 overflow-x-auto">${cats.map((c, n) => `<button class="alt !py-2 whitespace-nowrap" data-c="${n}">${c}</button>`).join('')}</div></nav>
+  <div class="lg:grid lg:grid-cols-[1fr_20rem] gap-5 pb-24"><div>${cats.map((c, n) => `<h2 id="cat${n}" class="scroll-mt-28 text-xl font-bold mt-5 mb-2">${c}</h2><div class="grid sm:grid-cols-2 gap-2">` +
+    list.map((i, x) => i.cat !== c ? '' : `<div class="card flex items-center gap-2"><div class="flex-1"><h3>${i.id}</h3><b class="text-xl text-[#eeb04a]">${i.price === null ? '時價' : '$' + i.price}</b> <small>${i.note}</small>
+    ${i.note === '梅粉/胡椒' ? `<select id="opt${x}" class="field !p-1 mt-1"><option>梅粉</option><option>胡椒</option><option>不加粉</option></select>` : ''}</div>
+    <button class="qty" data-x="${x}" data-d="-1" aria-label="減少${i.id}">−</button><span id="q${x}" class="w-6 text-center">0</span><button class="qty" data-x="${x}" data-d="1" aria-label="增加${i.id}">+</button></div>`).join('') + '</div>').join('')}</div>
+  <aside id="cart" class="card mt-6 self-start lg:sticky lg:top-28"><h2 class="text-xl font-bold mb-2">購物車</h2><div id="lines" class="text-sm mb-3"></div>${S.spice ? `<label for="spice">辣度</label><select id="spice" class="field mb-2">${S.spice.map(v => `<option>${v}</option>`).join('')}</select>` : ''}
+  <label for="note">備註</label><input id="note" class="field mb-3" maxlength="80"><button id="send" class="btn w-full" disabled>送出訂單</button></aside></div>
+  <button id="jump" class="btn fixed bottom-3 inset-x-3 lg:hidden shadow-xl"></button></div>`;
+  const draw = () => {
+    let total = 0, count = 0, market = false, rows = '';
+    list.forEach((i, x) => { const q = cart[i.id] || 0; $(`q${x}`).textContent = q; if (!q) return; count += q;
+      if (i.price === null) market = true; else total += i.price * q;
+      rows += `<p class="flex justify-between"><span>${i.id} × ${q}</span><span>${i.price === null ? '時價' : '$' + i.price * q}</span></p>`; });
+    const sum = `預估 $${total}${market ? '（時價另計）' : ''}`;
+    $('lines').innerHTML = count ? rows + `<p class="text-xl font-bold text-[#eeb04a] mt-2">${sum}</p>` : '還沒選餐點';
+    $('jump').textContent = count ? `已選 ${count} 份，${sum}　去送出` : '點＋加入餐點';
+    $('send').disabled = sending || !count || !meta?.open;
+    return { total };
+  };
+  const step = ordering => { $('start').classList.toggle('hidden', ordering); $('order').classList.toggle('hidden', !ordering); scrollTo(0, 0); };
+  app.onclick = async e => {
+    const { x, d, c } = e.target.dataset, id = e.target.id;
+    if (x !== undefined) { const k = list[x].id; cart[k] = Math.min(99, Math.max(0, (cart[k] || 0) + +d)); save(ck, cart); return draw(); }
+    if (c !== undefined) return $(`cat${c}`).scrollIntoView({ behavior: 'smooth' });
+    if (id === 'jump') return $('cart').scrollIntoView({ behavior: 'smooth' });
+    if (id === 'edit') return step(false);
+    if (id !== 'begin' && (id !== 'send' || sending)) return;
+    const customerName = $('name').value.trim();
+    if (!customerName) { step(false); $('name').focus(); return toast('請先填姓名'); }
+    if (id === 'begin') { $('who').textContent = `${customerName} 的餐點`; return step(true); }
+    if (!navigator.onLine) return toast('目前離線，請連上網路再送出');
+    const items = list.flatMap((i, k) => cart[i.id] ? [{ id: i.id, qty: cart[i.id], option: $(`opt${k}`)?.value || '' }] : []);
+    const phone = $('phone').value.trim();
+    const note = [phone && `電話 ${phone}`, $('spice')?.value, $('note').value.trim()].filter(Boolean).join('；');
+    sending = true; const { total } = draw();
+    try {
+      await addDoc(collection(db, 'stores', sid, 'orders'), { customerName, items, total, note, uid, round: meta.round, status: 'new', createdAt: serverTimestamp() });
+      cart = {}; save(ck, cart); $('note').value = ''; toast('訂單已成功送出！');
+    } catch (err) { fail(err); }
+    sending = false; draw();
+  };
+  $('name').oninput = e => save('name', e.target.value);
+  $('phone').oninput = e => save('phone', e.target.value);
+  onSnapshot(doc(db, 'stores', sid, 'meta', 'current'), s => {
+    meta = s.data() || null;
+    $('state').textContent = meta ? (meta.open ? `第 ${meta.round} 團收單中` : `第 ${meta.round} 團已結單`) : '團購主尚未開團';
+    draw();
+  }, fail);
+  draw();
+}
+
+async function host() {
+  const S = STORES[sid], MAP = Object.fromEntries(itemsOf(sid).map(i => [i.id, i]));
+  const metaRef = doc(db, 'stores', sid, 'meta', 'current');
+  try {
+    if (!(await getDoc(metaRef)).exists()) await setDoc(metaRef, { round: 1, open: true });
+  } catch (e) { app.textContent = '無法進入管理頁，請確認 Firestore 規則已發布，再重新整理。'; return fail(e); }
+  let meta, orders = [], ready = false, stop;
   app.innerHTML = `<div class="max-w-2xl mx-auto pb-8"><a href="${location.pathname}" class="inline-block py-2 underline">‹ 回首頁</a>
   <h1 class="text-2xl font-black text-[#eeb04a]">${S.name}</h1>
   <p id="state" class="card my-3 text-center text-2xl font-bold">讀取中…</p>
@@ -149,8 +210,7 @@ function customer() {
     try {
       if (id === 'toggle') { const closing = meta.open; await updateDoc(metaRef, { open: !closing }); if (closing) location.href = location.pathname; }
       else if (id === 'detail') await copy(text());
-      else if (meta.open) { await updateDoc(metaRef, { open: false }); toast('已先結單。確認訂單到齊後，再按一次開新單'); }
-      else { const round = meta.round; if (await copy(text()) && confirm('明細已複製，確定開新單？')) await updateDoc(metaRef, { round: round + 1, open: true }); }
+      else if (!meta.open) { const round = meta.round; if (await copy(text()) && confirm('明細已複製，確定開新單？')) await updateDoc(metaRef, { round: round + 1, open: true }); }
     } catch (err) { fail(err); }
   };
 }
